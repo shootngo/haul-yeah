@@ -12,7 +12,7 @@
 
 'use strict';
 
-const CACHE_VERSION = 'v1.1.2-2';
+const CACHE_VERSION = 'v1.1.2-3';
 const CACHE_NAME    = 'haulyeah-shell-' + CACHE_VERSION;
 const FONT_CACHE    = 'haulyeah-fonts-' + CACHE_VERSION;
 
@@ -76,7 +76,8 @@ self.addEventListener('install', function(event) {
       console.error('[SW] Precache failed:', err);
     })
   );
-  // Don't skipWaiting here — new SW waits until user taps update banner
+  // A new version takes over the next time the app is opened, so every phone stays current.
+  self.skipWaiting();
 });
 
 // ── ACTIVATE: delete stale caches ────────────────────────────────────────────
@@ -150,19 +151,15 @@ self.addEventListener('fetch', function(event) {
 
 // ── CACHE STRATEGIES ──────────────────────────────────────────────────────────
 
-// Cache-first for app shell; stale-while-revalidate in background
+// Cache-first for app shell. A version's files are stored together at install and are not
+// swapped one at a time afterwards, so a page never runs beside code from another version.
 function handleAppShell(req) {
   return caches.open(CACHE_NAME).then(function(cache) {
-    return cache.match(req).then(function(cached) {
-      var networkFetch = fetch(req).then(function(response) {
-        if (response.ok) {
-          cache.put(req, response.clone());
-        }
+    return cache.match(req, { ignoreSearch: req.mode === 'navigate' }).then(function(cached) {
+      return cached || fetch(req).then(function(response) {
+        if (response.ok) cache.put(req, response.clone());
         return response;
-      }).catch(function() { return null; });
-
-      // Serve cache immediately if available; otherwise wait for network
-      return cached || networkFetch;
+      });
     });
   });
 }

@@ -718,7 +718,7 @@ function saveFormState() {
     const station = entry.querySelector('.fuel-station-input')?.value || "";
     const amount = entry.querySelector('.fuel-amount-input')?.value || "";
     const gallons = entry.querySelector('.fuel-gallons-input')?.value || "";
-    if (station || amount || gallons || entry.dataset.rcpt) state.fuelEntries.push(Object.assign({ station, amount, gallons }, hyFuelExtra(entry)));
+    if (station || amount || gallons || entry.dataset.rcpt) state.fuelEntries.push(Object.assign({ station, amount, gallons }, window.hyFuelExtra ? hyFuelExtra(entry) : {}));
   });
   try {
     localStorage.setItem(FORM_STORAGE_KEY, JSON.stringify(state));
@@ -1021,7 +1021,7 @@ function processFuelReceiptImage(input){
   };
   reader.readAsDataURL(file);
 }
-function collectFuelEntries(){const e=[];document.querySelectorAll('.fuel-entry').forEach(en=>{const s=en.querySelector('.fuel-station-input').value.trim();const a=parseFloat(en.querySelector('.fuel-amount-input').value)||0;const g=parseFloat(en.querySelector('.fuel-gallons-input').value)||0;if(s||a>0||g>0||en.dataset.rcpt)e.push(Object.assign({station:s,amount:a,gallons:g},hyFuelExtra(en)))});return e}
+function collectFuelEntries(){const e=[];document.querySelectorAll('.fuel-entry').forEach(en=>{const s=en.querySelector('.fuel-station-input').value.trim();const a=parseFloat(en.querySelector('.fuel-amount-input').value)||0;const g=parseFloat(en.querySelector('.fuel-gallons-input').value)||0;if(s||a>0||g>0||en.dataset.rcpt)e.push(Object.assign({station:s,amount:a,gallons:g},window.hyFuelExtra?hyFuelExtra(en):{}))});return e}
 function collectRecordFromForm(){
   const f = collectFuelEntries();
   const r = {

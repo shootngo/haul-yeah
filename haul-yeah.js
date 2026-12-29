@@ -221,7 +221,7 @@
   function paintWhat() {
     $('hyWhat').innerHTML = WHAT.map(function (w) { return '<button type="button" aria-pressed="' + (w === what) + '" data-what="' + w + '">' + w + '</button>'; }).join('');
     $('hyFuelBits').hidden = !/fuel|Gas/.test(what);
-    $('hyPaid').innerHTML = cardButtons(lastCard());
+    if ($('hyPaid')) $('hyPaid').innerHTML = cardButtons(lastCard());
   }
 
   /* ── Diesel receipts: the driver's own cost, kept for taxes ──────────── */
@@ -1443,14 +1443,23 @@
 
   /* ── Wiring ──────────────────────────────────────────────────────────── */
   function start() {
+    var splash = $('splashOverlay');
+    setTimeout(function () { if (splash) splash.remove(); }, 900);
+    /* A phone part way through an update can hold an older page with newer code. Nothing
+       below may depend on every button being there; one reload brings them level. */
+    function on(id, ev, fn) { var e = $(id); if (e) e.addEventListener(ev, fn); }
+    if (!$('hySheetCam') && !sessionStorage.getItem('hyHealed')) {
+      sessionStorage.setItem('hyHealed', '1');
+      setTimeout(function () { location.reload(); }, 2500);
+    }
     var ua = navigator.userAgent;
     installOs = /iPhone|iPad/.test(ua) ? 'iPhone' : /Windows/.test(ua) ? 'Windows' : 'Android';
     paintInstall();
-    $('hyVer').textContent = window.ND_APP_VERSION || '';
+    if ($('hyVer')) $('hyVer').textContent = window.ND_APP_VERSION || '';
     paintWhat();
     window.hyTab('arrive');
     preview();
-    $('hyCheck').addEventListener('click', function (e) {
+    on('hyCheck', 'click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
       var to = b.dataset.goto;
       if (to === 'site') location.href = 'site-observation.html';
@@ -1459,8 +1468,8 @@
     });
     /* A different number typed over a trip that was run: ask if it is a new trip. */
     var before = '';
-    $('pki').addEventListener('focus', function () { before = this.value; });
-    $('pki').addEventListener('change', function () {
+    on('pki', 'focus', function () { before = this.value; });
+    on('pki', 'change', function () {
       var next = this.value, was = before;
       before = next;
       if (!was || !next || next === was || window.hyEditing()) return;
@@ -1477,15 +1486,15 @@
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') flush(); });
     setInterval(flush, 60000);
     setTimeout(flush, 3000);
-    $('hyPaid').addEventListener('click', function (e) {
+    on('hyPaid', 'click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
       localStorage.setItem('hyPaidWith', b.dataset.card);
       $('hyPaid').innerHTML = cardButtons(b.dataset.card);
     });
     ['hySheetCam', 'hySheetPick'].forEach(function (id) {
-      $(id).addEventListener('change', function () { addSheetFiles(this.files); });
+      on(id, 'change', function () { addSheetFiles(this.files); });
     });
-    $('hySheetOk').addEventListener('click', function (e) {
+    on('hySheetOk', 'click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
       localStorage.setItem('hyPayOk', b.dataset.ok);
       if (b.dataset.ok === 'yes') queueSheets();
@@ -1493,11 +1502,11 @@
       paintSheets();
     });
     setTimeout(queueSheets, 4000);
-    $('hyWhat').addEventListener('click', function (e) {
+    on('hyWhat', 'click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
       what = b.dataset.what; paintWhat();
     });
-    $('hyRcptInput').addEventListener('change', function () {
+    on('hyRcptInput', 'change', function () {
       var f = this.files && this.files[0]; if (!f) return;
       shrink(f, 2400, 0.9).then(function (d) { return window.hyCrop(d, 'Receipt', { receipt: true }); })
         .then(function (d) { if (d) { pending = d; preview(); } }, function () { toast('That picture would not open. Try again.'); });
@@ -1513,7 +1522,7 @@
     });
     document.body.appendChild(pi);
     ['hyBillCam', 'hyBillPick'].forEach(function (id) {
-      $(id).addEventListener('change', function () { addBillFiles(this.files); });
+      on(id, 'change', function () { addBillFiles(this.files); });
     });
     paintBills();
     document.addEventListener('input', later);
@@ -1532,8 +1541,6 @@
     }
     document.addEventListener('ndsync:pulled', later);
     window.addEventListener('pageshow', function () { window.hyBringOver(false); later(); });
-    var splash = $('splashOverlay');
-    setTimeout(function () { if (splash) splash.remove(); }, 900);
     if (location.hash.indexOf('#setup=') === 0) takeHash(); else show();
     window.hyBringOver(false);
     bringPhotos();
