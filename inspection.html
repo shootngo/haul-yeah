@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="hy-store.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>Trailer Inspection - Nickey Dispatch</title>
+<meta name="theme-color" content="#FF8200">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512-2.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="stylesheet" href="nickey-shared.css">
+<style>
+/* fonts, reset, .hdr, .back-btn, .form-link-row, .form-link — from nickey-shared.css */
+body{font-family:'Barlow',sans-serif;background:#fff;color:#24201C;min-height:100vh;font-size:16px;line-height:1.5;padding-bottom:40px}
+/* Override shared .hdr background for inspection dark theme */
+.hdr{background:#fff}
+/* Override shared .sec/.sh/.st for dark inspection theme */
+.trip-toggle{display:flex;gap:8px;padding:14px 16px;background:#fff;border-bottom:1px solid #F2C796;position:sticky;top:55px;z-index:90}
+.toggle-btn{flex:1;padding:14px;background:#fff;color:#6B625A;border:1.5px solid #F2C796;border-radius:8px;font-size:15px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;font-family:'Barlow Condensed',sans-serif}
+.toggle-btn.active{background:#fff;color:#B35A00;border-color:#FF8200}
+.trip-section-hdr{background:#fff;padding:10px 16px;color:#B35A00;font-family:'Barlow Condensed',sans-serif;letter-spacing:2px;text-transform:uppercase;font-size:14px;font-weight:700;text-align:center;border-bottom:1px solid #FF8200}
+.sec{background:#fff;border-color:#F2C796;margin:14px 16px;margin-bottom:14px}
+.sh{background:#fff;padding:12px 16px;border-bottom:1px solid #FF8200}
+.st{color:#B35A00;font-size:14px}
+.sb{padding:14px}
+.pulled-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pulled-cell{background:#fff;border:1px solid #F2C796;border-radius:8px;padding:10px}
+.pulled-cell .label{font-size:11px;color:#6B625A;text-transform:uppercase;letter-spacing:1px;margin-bottom:4px}
+.pulled-cell .value{font-family:'Barlow Condensed',sans-serif;font-size:18px;color:#B35A00;font-weight:700;letter-spacing:1px;line-height:1.2;word-break:break-word}
+.pulled-cell .value.empty{color:#6B625A;font-style:italic;font-size:16px}
+/* .item-row .item-label .item-buttons .item-btn — from nickey-shared.css */
+.gas-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.gas-btn{padding:14px 8px;background:#fff;color:#24201C;border:1.5px solid #F2C796;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;font-family:'Barlow Condensed',sans-serif;letter-spacing:1px}
+.gas-btn.active{background:#fff;color:#B35A00;border-color:#FF8200}
+.remarks-area{width:100%;border:1.5px solid #F2C796;border-radius:8px;padding:14px;font-size:16px;background:#fff;color:#24201C;outline:none;font-family:'Barlow',sans-serif;min-height:100px;resize:vertical}
+.remarks-area:focus{border-color:#FF8200}
+.save-btn{display:block;width:calc(100% - 32px);margin:14px 16px;padding:16px;background:#1E7B34;color:#fff;border:none;border-radius:10px;font-size:18px;font-weight:700;cursor:pointer;text-align:center;letter-spacing:1px;font-family:'Barlow',sans-serif}
+/* override shared .autosave-pill position for inspection's taller header */
+.autosave-pill{top:115px;font-size:11px;padding:4px 10px;border-radius:12px}
+.no-data-warn{background:#FFF3E6;border:1px solid #FF8200;border-radius:8px;padding:12px 14px;margin:12px 16px;color:#8A5A00;font-size:14px;line-height:1.4}
+.no-data-warn strong{color:#B35A00}
+</style>
+<script src="nickey-shared.js"></script>
+<script src="nickey-persist.js"></script>
+<script src="ndsync.js" defer></script>
+<link rel="stylesheet" href="haul-yeah.css">
+</head>
+<body>
+<div class="hdr">
+  <div class="hdr-title">🚛 INSPECTIONS</div>
+  <a href="index.html" class="back-btn">← BACK</a>
+</div>
+<div class="form-link-row">
+  <a class="form-link active" href="inspection.html">Trailer Inspection</a>
+  <a class="form-link" href="intermodal.html">Intermodal</a>
+  <a class="form-link" href="site-observation.html">Site Observation</a>
+</div>
+<div class="trip-toggle">
+  <button class="toggle-btn active" id="preTripBtn" onclick="setTripType('pre')">PRE-TRIP</button>
+  <button class="toggle-btn" id="postTripBtn" onclick="setTripType('post')">POST-TRIP</button>
+</div>
+<div class="trip-section-hdr" id="tripSectionHdr">PRE-TRIP INSPECTION</div>
+<div class="autosave-pill" id="autosavePill">💾 Auto-saved</div>
+<div class="no-data-warn" id="noDataWarn" style="display:none;">
+  ⚠️ <strong>Heads up:</strong> No active dispatch data found. Trailer #, Customer, and Pickup # will be blank. Fill out the main dispatch form first.
+</div>
+<div class="sec">
+  <div class="sh"><div class="st">Driver &amp; Trip Info</div></div>
+  <div class="sb">
+    <div class="pulled-grid" style="margin-bottom:10px;">
+      <div class="pulled-cell">
+        <div class="label">Driver</div>
+        <div class="value" id="dispDriver">—</div>
+      </div>
+      <div class="pulled-cell">
+        <div class="label">Date</div>
+        <div class="value" id="dispDate">—</div>
+      </div>
+    </div>
+    <div class="pulled-grid">
+      <div class="pulled-cell">
+        <div class="label">Pickup #</div>
+        <div class="value empty" id="dispPickup">—</div>
+      </div>
+      <div class="pulled-cell">
+        <div class="label">Trailer</div>
+        <div class="value empty" id="dispTrailer">—</div>
+      </div>
+    </div>
+    <div class="pulled-cell" style="margin-top:10px;">
+      <div class="label">Customer</div>
+      <div class="value empty" id="dispCustomer">—</div>
+    </div>
+  </div>
+</div>
+<div class="sec">
+  <div class="sh" style="display:flex;align-items:center;justify-content:space-between;">
+    <div class="st">Inspection Items</div>
+    <button onclick="markAllSafe()" style="background:#E6F4E9;color:#1E7B34;border:1px solid #1E7B34;border-radius:6px;padding:6px 14px;font-size:12px;font-weight:700;cursor:pointer;letter-spacing:1px;">✓ ALL SAFE</button>
+  </div>
+  <div class="sb" id="inspectionItems"></div>
+</div>
+<div class="sec">
+  <div class="sh"><div class="st">Gas Level (Reefer Tank)</div></div>
+  <div class="sb">
+    <div class="gas-grid" id="gasGrid"></div>
+  </div>
+</div>
+<div class="sec">
+  <div class="sh"><div class="st">Remarks</div></div>
+  <div class="sb">
+    <textarea class="remarks-area" id="remarks" placeholder="Note any concerns, defects, or items needing attention..."></textarea>
+  </div>
+</div>
+<button class="save-btn" onclick="saveInspection()">💾 Save Inspection</button>
+<a href="index.html" class="save-btn hy-back" style="background:#B35A00;text-decoration:none;display:block;text-align:center;margin-top:0;">← Back to Dashboard</a>
+<script>
+const INSPECTION_ITEMS = [
+  "Marker Lights","Placards","Load Securement","Bill of Lading / Paperwork",
+  "ABS","Landing Gear","Tires","Hatches & Cabinets Secure",
+  "Lug Nuts","License Plate","Fifth Wheel Coupler Bolts"
+];
+const GAS_LEVELS = ["Empty","1/8","1/4","3/8","1/2","5/8","3/4","7/8","Full"];
+
+let tripType = 'pre';
+let inspectionData = {
+  type:'pre', items:{}, gasLevel:'', remarks:'',
+  driver:'', date:'', pickup:'', trailer:'', customer:''
+};
+let savedSuccessfully = false;
+
+function pullDispatchData(){
+  const driver = localStorage.getItem('currentDriver') || 'Unknown Driver';
+  inspectionData.driver = driver;
+  document.getElementById('dispDriver').textContent = driver;
+
+  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+  inspectionData.date = today;
+  document.getElementById('dispDate').textContent = today;
+
+  let pickup = '', trailer = '', customer = '';
+
+  // Pull from the CURRENT main form
+  try {
+    const mainState = localStorage.getItem('nickeyDispatchFormState');
+    if (mainState) {
+      const s = JSON.parse(mainState);
+      pickup = s.pki || '';
+      trailer = s.tki || '';
+      customer = s.customerSelect || '';
+    }
+  } catch(e){}
+
+  inspectionData.pickup = pickup;
+  inspectionData.trailer = trailer;
+  inspectionData.customer = customer;
+
+  const pEl = document.getElementById('dispPickup');
+  const tEl = document.getElementById('dispTrailer');
+  const cEl = document.getElementById('dispCustomer');
+
+  if (pickup) { pEl.textContent = '#' + pickup; pEl.classList.remove('empty'); } else { pEl.textContent = '—'; pEl.classList.add('empty'); }
+  if (trailer) { tEl.textContent = trailer; tEl.classList.remove('empty'); } else { tEl.textContent = '—'; tEl.classList.add('empty'); }
+  if (customer) { cEl.textContent = customer; cEl.classList.remove('empty'); } else { cEl.textContent = '—'; cEl.classList.add('empty'); }
+
+  if (!pickup && !trailer && !customer) {
+    document.getElementById('noDataWarn').style.display = 'block';
+  }
+}
+
+function buildInspectionItems(){
+  const c = document.getElementById('inspectionItems');
+  c.innerHTML = '';
+  INSPECTION_ITEMS.forEach((item, idx) => {
+    const id = 'item-' + idx;
+    const row = document.createElement('div');
+    row.className = 'item-row';
+    row.innerHTML =
+      '<div class="item-label">' + item + '</div>' +
+      '<div class="item-buttons">' +
+        '<button class="item-btn safe" data-id="' + id + '" data-status="safe" onclick="setItemStatus(\'' + id + '\',\'safe\')">✓ Safe</button>' +
+        '<button class="item-btn concern" data-id="' + id + '" data-status="concern" onclick="setItemStatus(\'' + id + '\',\'concern\')">⚠ Concern</button>' +
+      '</div>';
+    c.appendChild(row);
+  });
+}
+
+function setItemStatus(id, status){
+  document.querySelectorAll('[data-id="' + id + '"]').forEach(b => b.classList.remove('active'));
+  const btn = document.querySelector('[data-id="' + id + '"][data-status="' + status + '"]');
+  if (btn) btn.classList.add('active');
+  inspectionData.items[id] = status;
+  autoSave();
+}
+
+function markAllSafe(){
+  INSPECTION_ITEMS.forEach((_, idx) => setItemStatus('item-' + idx, 'safe'));
+}
+
+function buildGasGrid(){
+  const c = document.getElementById('gasGrid');
+  c.innerHTML = '';
+  GAS_LEVELS.forEach(level => {
+    const btn = document.createElement('button');
+    btn.className = 'gas-btn';
+    btn.textContent = level;
+    btn.dataset.level = level;
+    btn.onclick = function(){ setGasLevel(level); };
+    c.appendChild(btn);
+  });
+}
+
+function setGasLevel(level){
+  document.querySelectorAll('.gas-btn').forEach(b => b.classList.remove('active'));
+  const btn = document.querySelector('.gas-btn[data-level="' + level + '"]');
+  if (btn) btn.classList.add('active');
+  inspectionData.gasLevel = level;
+  autoSave();
+}
+
+function setTripType(type){
+  tripType = type;
+  inspectionData.type = type;
+  document.getElementById('preTripBtn').classList.toggle('active', type === 'pre');
+  document.getElementById('postTripBtn').classList.toggle('active', type === 'post');
+  document.getElementById('tripSectionHdr').textContent = (type === 'pre' ? 'PRE-TRIP' : 'POST-TRIP') + ' INSPECTION';
+  autoSave();
+}
+
+let autoSaveTimer = null;
+function autoSave(){
+  inspectionData.remarks = document.getElementById('remarks').value;
+  localStorage.setItem('nickeyTrailerInspectionDraft', JSON.stringify(inspectionData));
+
+  const pill = document.getElementById('autosavePill');
+  if (pill) {
+    pill.classList.add('show');
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(() => pill.classList.remove('show'), 1200);
+  }
+}
+
+function loadDraft(){
+  try {
+    const draft = localStorage.getItem('nickeyTrailerInspectionDraft');
+    if (!draft) return;
+    const d = JSON.parse(draft);
+    if (!d) return;
+
+    // Only load draft if it belongs to the current trip
+    const draftKey = (d.pickup || '') + '|' + (d.trailer || '');
+    const currentKey = (inspectionData.pickup || '') + '|' + (inspectionData.trailer || '');
+    if (draftKey !== currentKey) return;
+
+    if (d.type) setTripType(d.type);
+    if (d.items) {
+      Object.keys(d.items).forEach(id => setItemStatus(id, d.items[id]));
+    }
+    if (d.gasLevel) setGasLevel(d.gasLevel);
+    if (d.remarks) document.getElementById('remarks').value = d.remarks;
+  } catch(e){ console.error('Draft load failed:', e); }
+}
+
+function saveInspection(){
+  inspectionData.remarks = document.getElementById('remarks').value;
+  inspectionData.savedAt = new Date().toISOString();
+  inspectionData.id = 'INSP-' + Date.now();
+
+  // Save to history
+  let history = [];
+  try { history = JSON.parse(localStorage.getItem('nickeyInspectionHistory') || '[]'); } catch(e){ history = []; }
+  history.push(JSON.parse(JSON.stringify(inspectionData)));
+  localStorage.setItem('nickeyInspectionHistory', JSON.stringify(history));
+  localStorage.setItem('nickeyLatestInspection', JSON.stringify(inspectionData));
+
+  // Attach to current main form state, keeping pre and post separate
+  try {
+    const main = localStorage.getItem('nickeyDispatchFormState') || '{}';
+    if (main) {
+      const s = JSON.parse(main);
+      const key = inspectionData.type === 'pre' ? 'preInspection' : 'postInspection';
+      s[key] = inspectionData;
+      localStorage.setItem('nickeyDispatchFormState', JSON.stringify(s));
+    }
+  } catch(e){}
+
+  savedSuccessfully = true;
+  localStorage.removeItem('nickeyTrailerInspectionDraft');
+  const label = inspectionData.type === 'pre' ? 'Pre-Trip' : 'Post-Trip';
+  alert('✓ ' + label + ' Inspection saved!\n\nLinked to your current dispatch.');
+  setTimeout(() => { window.location.href = /[?&]back=send/.test(location.search) ? 'index.html#send' : inspectionData.type === 'post' ? 'index.html#end' : 'index.html'; }, 400);
+}
+
+window.onload = function(){
+  pullDispatchData();
+  buildInspectionItems();
+  buildGasGrid();
+  loadDraft();
+  const hyType = /[?&]type=(pre|post)/.exec(location.search); if (hyType) setTripType(hyType[1]);
+
+  // Make sure every change saves
+  document.getElementById('remarks').addEventListener('input', autoSave);
+  ndAttachVoiceInput('remarks');
+
+  // Save draft when leaving, but not after a successful save (prevents re-saving cleared draft)
+  window.addEventListener('beforeunload', () => {
+    if (!savedSuccessfully) autoSave();
+  });
+};
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('./sw.js', typeof ndSwRegisterOpts === 'function' ? ndSwRegisterOpts() : {scope: './', updateViaCache: 'none'})
+      .then(function(reg) {
+        console.log('[SW] Registered, scope:', reg.scope);
+        if (typeof ndWatchServiceWorker === 'function') ndWatchServiceWorker(reg);
+      }).catch(function(err) { console.warn('[SW] Registration failed:', err); });
+  });
+}
+</script>
+</body>
+</html>

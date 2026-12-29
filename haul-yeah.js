@@ -1,0 +1,1277 @@
+/* haul-yeah.js — the Haul Yeah screens and the new features.
+   The trip math, saving, scanning and sync are the same code as the older app. */
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
+  var val = function (id) { var e = $(id); return e ? e.value : ''; };
+  var num = function (v) { return parseFloat(v) || 0; };
+  var money = function (n) { return '$' + num(n).toFixed(2); };
+  var APP_URL = location.href.split('#')[0].split('?')[0].replace(/index\.html$/, '');
+
+  function toast(m) {
+    var t = $('hyToast');
+    if (!t) { t = document.createElement('div'); t.id = 'hyToast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.textContent = m; t.hidden = false;
+    clearTimeout(toast.t); toast.t = setTimeout(function () { t.hidden = true; }, 3500);
+  }
+  window.hyToast = toast;
+
+  window.hyCloseMenu = function () {
+    var o = $('menuOverlay');
+    if (o && o.style.display === 'flex') window.toggleMenu();
+  };
+
+  /* ── Screens ─────────────────────────────────────────────────────────── */
+  function current() {
+    var s = location.hash.slice(1);
+    return s && document.querySelector('.screen[data-s="' + s + '"]') ? s : 'home';
+  }
+  function show() {
+    var s = current();
+    document.querySelectorAll('.screen').forEach(function (el) { el.classList.toggle('on', el.dataset.s === s); });
+    $('hyMenuBtn').hidden = s !== 'home';
+    $('hyHomeBtn').hidden = s === 'home';
+    refresh();
+    window.scrollTo(0, 0);
+  }
+  window.hyGo = function (s) {
+    if (current() === s) { show(); return; }
+    if (s === 'home') { if (location.hash) location.hash = 'home'; else show(); return; }
+    location.hash = s;
+  };
+  window.hyMenuGo = function (s) { window.hyCloseMenu(); window.hyGo(s); };
+
+  function formState() {
+    try { return JSON.parse(localStorage.getItem('nickeyDispatchFormState') || '{}') || {}; } catch (e) { return {}; }
+  }
+  function reimbRows() {
+    return Array.prototype.slice.call(document.querySelectorAll('#reimbContainer .reimb-row'));
+  }
+  function owedItems() {
+    return reimbRows().map(function (row) {
+      return {
+        desc: (row.querySelector('input[type="text"]') || {}).value || '',
+        amt: num((row.querySelector('input[type="number"]') || {}).value),
+        rcpt: row.dataset.rcpt || ''
+      };
+    }).filter(function (x) { return x.desc || x.amt > 0; });
+  }
+  function detention() {
+    var a = val('arrivalDate'), at = val('arrivalTime'), d = val('departureDate'), dt = val('departureTime');
+    if (!a || !at || !d || !dt) return 0;
+    var h = (new Date(d + 'T' + dt) - new Date(a + 'T' + at)) / 3600000;
+    return h > 2 ? (h - 2) * 75 : 0;
+  }
+  function nice(t) {
+    if (!t) return '';
+    var p = t.split(':').map(Number);
+    return ((p[0] % 12) || 12) + ':' + String(p[1]).padStart(2, '0') + (p[0] < 12 ? ' AM' : ' PM');
+  }
+  function sentMark() { return val('pki') + '|' + val('td'); }
+
+  function stage(id, done, subId, sub, mark) {
+    var el = $(id); if (!el) return;
+    el.classList.toggle('done', done);
+    el.querySelector('i').textContent = done ? '✓' : mark;
+    $(subId).textContent = sub;
+  }
+
+  function refresh() {
+    if (!$('hyStageCustomer')) return;
+    var arr = val('arrivalTime'), dep = val('departureTime');
+    stage('hyStageCustomer', !!(arr && dep), 'hyStageCustomerSub',
+      arr ? 'Arrived ' + nice(arr) + (dep ? ', left ' + nice(dep) : '') : 'Weight, tank levels, times', '1');
+    var bill = billState();
+    document.querySelectorAll('.hy-signed').forEach(function (el) {
+      el.classList.toggle('done', bill.sent || bill.waiting > 0);
+      el.querySelector('i').textContent = bill.sent || bill.waiting ? '✓' : '✍';
+      el.querySelector('small').textContent = bill.sent ? 'Sent to Daniel' : bill.waiting ? bill.waiting + (bill.waiting === 1 ? ' page' : ' pages') + ' in. Goes with End of trip' : 'Scan it after the customer signs';
+    });
+    var sent = isSent();
+    stage('hyStageEnd', sent, 'hyStageEndSub', sent ? 'Sent to your mail app' : 'Post-trip, then send it all to Daniel', '2');
+    var owed = owedItems();
+    var total = owed.reduce(function (s, x) { return s + x.amt; }, 0);
+    stage('hyStagePocket', false, 'hyStagePocketSub', owed.length ? owed.length + ' logged, ' + money(total) : 'Gas, reefer fuel, lights', '$');
+    var post = !!inspFor('post');
+    stage('hyStagePost', post, 'hyStagePostSub', post ? 'Saved' : 'Tap to do it', '!');
+
+    var det = detention();
+    var lines = owed.map(function (x) { return '<div class="hy-line"><span>' + esc(x.desc || 'Item') + '</span><b>' + money(x.amt) + '</b></div>'; });
+    if (det > 0) lines.unshift('<div class="hy-line"><span>Detention</span><b>' + money(det) + '</b></div>');
+    if (lines.length) lines.push('<div class="hy-line"><b>Total</b><b>' + money(total + det) + '</b></div>');
+    $('hyOwed').innerHTML = lines.join('') || '<div class="hy-line"><span>Nothing logged yet</span></div>';
+
+    $('hyCustLine').textContent = (val('customerSelect') || 'No customer picked') + ' · ' + (val('tki') || 'no tanker');
+    var p = window.hyPrivate();
+    $('hyAccount').textContent = p.account || 'Not on this phone yet. Add it in Menu, Setup link.';
+    thumbs();
+    paintEms();
+    if (current() === 'send') paintSend();
+    if (current() === 'signed') paintBills();
+    if (current() === 'responder') paintResponder();
+    if (current() === 'setup' && !$('hySetupForm').firstChild) paintSetup();
+  }
+  window.hyRefresh = refresh;
+
+  var refreshTimer = null;
+  function later() { clearTimeout(refreshTimer); refreshTimer = setTimeout(refresh, 80); }
+
+  /* ── Trip date: a new or cleared trip is today; a half-filled one keeps its date ── */
+  window.hyFreshDate = function () {
+    if (!val('pki') && !val('customerSelect') && !val('tki')) window.setTdy();
+  };
+  function fire(id) {
+    var e = $(id); if (!e) return;
+    e.dispatchEvent(new Event('input', { bubbles: true }));
+    e.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+  window.hySetToday = function () { window.setTdy(); fire('td'); };
+  window.hyNow = function (d, t) { window.setDateTimeNow(d, t); fire(d); fire(t); };
+
+  /* ── At customer tabs ────────────────────────────────────────────────── */
+  var tab = 'arrive';
+  window.hyTab = function (t) {
+    tab = t;
+    document.querySelectorAll('.hy-tabs button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.tab === t); });
+    document.querySelectorAll('.hy-pane').forEach(function (p) { p.hidden = p.dataset.pane !== t; });
+    $('tankWarnBox').hidden = t === 'leave';
+    $('hyCustNext').textContent = t === 'arrive' ? 'Start pumping' : t === 'pump' ? 'Done pumping' : 'Done at customer';
+  };
+  window.hyCustomerNext = function () {
+    if (tab === 'arrive') window.hyTab('pump');
+    else if (tab === 'pump') window.hyTab('leave');
+    else { window.saveFormState(); window.hyGo('home'); }
+  };
+
+
+  /* ── Receipt pictures (kept on this phone) ───────────────────────────── */
+  function db() {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open('haulyeah-receipts', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('r'); };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+  }
+  function rcptPut(id, data) {
+    return db().then(function (d) {
+      return new Promise(function (res, rej) {
+        var t = d.transaction('r', 'readwrite');
+        t.objectStore('r').put(data, id);
+        t.oncomplete = function () { res(); };
+        t.onerror = t.onabort = function () { rej(t.error); };
+      });
+    });
+  }
+  function rcptGet(id) {
+    return db().then(function (d) {
+      return new Promise(function (res) {
+        var q = d.transaction('r').objectStore('r').get(id);
+        q.onsuccess = function () { res(q.result || ''); };
+        q.onerror = function () { res(''); };
+      });
+    }).catch(function () { return ''; });
+  }
+
+  var pending = '';
+  function rcptDrop(id) {
+    db().then(function (d) { d.transaction('r', 'readwrite').objectStore('r').delete(id); }).catch(function () {});
+  }
+  function shrink(file, edge, quality) {
+    return new Promise(function (res, rej) {
+      var url = URL.createObjectURL(file), im = new Image();
+      im.onload = function () {
+        var k = Math.min(1, (edge || 1400) / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        res(c.toDataURL('image/jpeg', quality || 0.75));
+      };
+      im.onerror = function () { URL.revokeObjectURL(url); rej(new Error('bad picture')); };
+      im.src = url;
+    });
+  }
+  window.hyPickReceipt = function () { $('hyRcptInput').value = ''; $('hyRcptInput').click(); };
+  function preview() {
+    var i = $('hyRcptPreview');
+    i.hidden = !pending;
+    if (pending) i.src = pending; else i.removeAttribute('src');
+    $('hyRcptBtn').textContent = pending ? '📷 Scan it again' : '📷 Scan the receipt';
+  }
+
+  function thumbs() {
+    reimbRows().forEach(function (row) {
+      var id = row.dataset.rcpt;
+      if (!id || row.querySelector('.hy-mini')) return;
+      var img = document.createElement('img');
+      img.className = 'hy-mini'; img.alt = 'Receipt picture';
+      row.insertBefore(img, row.firstChild);
+      rcptGet(id).then(function (d) {
+        if (d) img.src = d;
+        else { img.replaceWith(Object.assign(document.createElement('small'), { className: 'hy-mini', textContent: 'Receipt is on the phone that took it' })); }
+      });
+    });
+  }
+
+  /* ── Out of pocket ───────────────────────────────────────────────────── */
+  var WHAT = ['Reefer fuel', 'Gas', 'Light', 'Parts or straps', 'Wash', 'Motel', 'Other'];
+  var what = WHAT[0];
+  function paintWhat() {
+    $('hyWhat').innerHTML = WHAT.map(function (w) { return '<button type="button" aria-pressed="' + (w === what) + '" data-what="' + w + '">' + w + '</button>'; }).join('');
+    $('hyFuelBits').hidden = !/fuel|Gas/.test(what);
+  }
+
+  /* Returns true if something typed in the boxes was added. */
+  function addTyped() {
+    var amt = num(val('hyAmt'));
+    if (!(amt > 0)) return Promise.resolve(false);
+    var bits = [what];
+    if (/fuel|Gas/.test(what)) {
+      if (val('hyStation').trim()) bits.push(val('hyStation').trim());
+      if (num(val('hyGallons'))) bits.push(num(val('hyGallons')) + ' gal');
+    }
+    if (val('hyExpNote').trim()) bits.push(val('hyExpNote').trim());
+    var pic = pending;
+    var id = pic ? 'RCPT-' + Date.now() : '';
+    return (pic ? rcptPut(id, pic).catch(function () { id = ''; toast('The receipt picture could not be saved. The amount was.'); }) : Promise.resolve()).then(function () {
+      window.addReimbRow();
+      var row = $('reimbContainer').lastElementChild;
+      row.querySelector('input[type="text"]').value = bits.join(' - ');
+      row.querySelector('input[type="number"]').value = amt.toFixed(2);
+      if (id) row.dataset.rcpt = id;
+      window.updateReimbTotal();
+      window.saveFormState();
+      ['hyAmt', 'hyStation', 'hyGallons', 'hyExpNote'].forEach(function (f) { $(f).value = ''; });
+      pending = ''; preview(); refresh();
+      return true;
+    });
+  }
+  window.hyAddExpense = function () {
+    addTyped().then(function (ok) { toast(ok ? 'Added. Put in the next one.' : 'Put in an amount first.'); });
+  };
+  /* Saves the whole trip when it has a pickup number; otherwise it waits on the form. */
+  function saveTripQuietly() {
+    window.saveFormState();
+    if (!val('pki')) return 'form';
+    var r = window.persistTripFromCurrentForm({ source: 'manual', matchExisting: true });
+    return r && r.ok ? 'saved' : 'failed';
+  }
+  window.hySaveExpenses = function () {
+    addTyped().then(function () {
+      if (!owedItems().length) { toast('Nothing to save yet.'); return; }
+      var r = saveTripQuietly();
+      toast(r === 'saved' ? 'Saved with the trip.' : r === 'form' ? 'Kept on this trip. Add the pickup number to file it.' : 'Could not save. Storage may be full.');
+    });
+  };
+
+  /* ── Pictures and the one email to Daniel ────────────────────────────── */
+  function sheet(title, height) {
+    var c = document.createElement('canvas'), W = 1000;
+    c.width = W; c.height = height;
+    var x = c.getContext('2d');
+    var api = {
+      canvas: c, x: x, W: W,
+      font: function (px, w) { x.font = (w || 600) + ' ' + px + 'px Barlow, Arial, sans-serif'; },
+      text: function (t, px, py, col, max) { x.fillStyle = col || '#24201C'; x.fillText(String(t), px, py, max); },
+      rect: function (px, py, w, h, col) { x.fillStyle = col; x.fillRect(px, py, w, h); },
+      wrap: function (t, px, py, col) {
+        var line = '', words = String(t).split(/\s+/);
+        for (var i = 0; i < words.length; i++) {
+          if (line && x.measureText(line + ' ' + words[i]).width > W - px - 40) { api.text(line, px, py, col, W - px - 40); py += 40; line = words[i]; }
+          else line = line ? line + ' ' + words[i] : words[i];
+          if (py > height - 90) break;
+        }
+        api.text(line, px, py, col, W - px - 40);
+        return py;
+      }
+    };
+    api.rect(0, 0, W, height, '#fff'); api.rect(0, 0, W, 120, '#FF8200');
+    x.textBaseline = 'middle'; api.font(50, 800); api.text(title, 40, 64, '#fff', W - 80);
+    return api;
+  }
+  /* The phone's share sheet can carry pictures but can't fill in who it goes to, so the
+     addresses are copied for pasting. Without a share sheet the files are downloaded and a
+     mail is opened. Resolves false if the driver backed out. */
+  function mailTo() {
+    var p = window.hyPrivate();
+    return [window.ndGetContactEmail('dispatch', ''), p.copyTo || ''].filter(Boolean).join(', ');
+  }
+  function download(file) {
+    var u = URL.createObjectURL(file), a = document.createElement('a');
+    a.href = u; a.download = file.name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(u); }, 30000);
+  }
+  function sharePictures(files, subject, text) {
+    var to = mailTo();
+    if (to && navigator.clipboard) navigator.clipboard.writeText(to).catch(function () {});
+    var payload = { files: files, title: subject, text: text };
+    function fallback() {
+      files.forEach(download);
+      alert('The files are in your Downloads. Attach them to the email that opens next.');
+      location.href = 'mailto:' + to.replace(/ /g, '') + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(text);
+      return true;
+    }
+    if (navigator.canShare && navigator.canShare({ files: files })) {
+      if (to) toast('Pick your mail app. The address is copied: paste it in To.');
+      return navigator.share(payload).then(function () { return true; }, function (e) {
+        return e && e.name === 'AbortError' ? false : fallback();
+      });
+    }
+    return Promise.resolve(fallback());
+  }
+  function drawRows(s, y, rows) {
+    rows.forEach(function (l) {
+      s.font(28, 500); s.text(l[0], 40, y, '#6B625A');
+      s.font(34, 700); s.text(l[1] || '—', 320, y, '#24201C', 640);
+      s.rect(40, y + 25, s.W - 80, 2, '#F2C796');
+      y += 52;
+    });
+    return y;
+  }
+  function tripRows(x) {
+    return [['Driver', localStorage.getItem('currentDriver') || ''], ['Pickup date', val('td')], ['Pickup #', val('pki') || (x && x.pickup)], ['Customer', val('customerSelect') || (x && x.customer)], ['Tanker #', val('tki') || (x && x.trailer)]];
+  }
+  function reportPage(owed) {
+    var note = val('nts').trim();
+    var s = sheet('TRIP REPORT', 1000 + owed.length * 56 + Math.ceil(note.length / 50) * 40);
+    var y = drawRows(s, 160, tripRows().concat([['Arrived', (val('arrivalDate') + ' ' + nice(val('arrivalTime'))).trim()], ['Left', (val('departureDate') + ' ' + nice(val('departureTime'))).trim()]]));
+    var det = detention();
+    var lines = det > 0 ? [{ desc: 'Detention', amt: det }].concat(owed) : owed;
+    var total = lines.reduce(function (a, e) { return a + e.amt; }, 0);
+    y += 30; s.font(36, 800); s.text('OWED TO DRIVER', 40, y); y += 52;
+    s.font(30, 500);
+    if (!lines.length) { s.text('Nothing extra', 40, y); y += 50; }
+    lines.forEach(function (e) {
+      s.text(e.desc || 'Item', 40, y, '#24201C', 700);
+      s.x.textAlign = 'right'; s.text(money(e.amt), s.W - 40, y); s.x.textAlign = 'left';
+      y += 50;
+    });
+    s.rect(24, y, s.W - 48, 70, '#FFF3E6'); s.font(40, 800); s.text('TOTAL OWED', 40, y + 37);
+    s.x.textAlign = 'right'; s.text(money(total), s.W - 40, y + 37); s.x.textAlign = 'left';
+    y += 120;
+    if (note) { s.font(32, 700); s.text('Note:', 40, y); y += 46; s.font(30, 500); s.wrap(note, 40, y); }
+    return s.canvas.toDataURL('image/jpeg', 0.9);
+  }
+
+  /* The trip's own pre-trip or post-trip inspection. */
+  function inspFor(type) {
+    var pk = val('pki');
+    var x = formState()[type === 'pre' ? 'preInspection' : 'postInspection'];
+    if (x && (!x.pickup || x.pickup === pk)) return x;
+    if (!pk) return null;
+    var h;
+    try { h = JSON.parse(localStorage.getItem('nickeyInspectionHistory') || '[]') || []; } catch (e) { h = []; }
+    for (var i = h.length - 1; i >= 0; i--) if (h[i] && h[i].type === type && h[i].pickup === pk) return h[i];
+    return null;
+  }
+  var ITEMS = ['Marker Lights', 'Placards', 'Load Securement', 'Bill of Lading / Paperwork', 'ABS', 'Landing Gear', 'Tires', 'Hatches & Cabinets Secure', 'Lug Nuts', 'License Plate', 'Fifth Wheel Coupler Bolts'];
+  function marks(x) {
+    var no = 0, bad = 0;
+    ITEMS.forEach(function (_, i) { var v = (x.items || {})['item-' + i]; if (!v) no++; else if (v === 'concern') bad++; });
+    return { unmarked: no, concerns: bad };
+  }
+  function inspPage(x) {
+    var s = sheet((x.type === 'post' ? 'POST-TRIP' : 'PRE-TRIP') + ' TRAILER INSPECTION', 1420);
+    var y = drawRows(s, 160, tripRows(x).slice(1).concat([['Inspected', x.date]]));
+    y += 20;
+    ITEMS.forEach(function (n, i) {
+      var v = (x.items || {})['item-' + i];
+      var m = v === 'safe' ? 'SAFE' : v === 'concern' ? 'CONCERN' : 'NOT MARKED', bad = m === 'CONCERN';
+      if (bad) s.rect(24, y, s.W - 48, 54, '#FDE7E5');
+      s.font(31, bad ? 700 : 500); s.text(n, 40, y + 28, bad ? '#B3261E' : '#24201C', 640);
+      s.rect(720, y + 6, 240, 44, m === 'SAFE' ? '#1E7B34' : bad ? '#B3261E' : '#D9D4CE');
+      s.font(28, 700); s.x.textAlign = 'center'; s.text(m, 840, y + 29, m === 'NOT MARKED' ? '#24201C' : '#fff'); s.x.textAlign = 'left';
+      s.rect(40, y + 55, s.W - 80, 1, '#F2C796'); y += 58;
+    });
+    y += 36; s.font(32, 700); s.text('Reefer gas: ' + (x.gasLevel || 'not set'), 40, y);
+    y += 52; s.text('Remarks:', 40, y); y += 40; s.font(30, 500); s.wrap(x.remarks || 'None', 40, y);
+    return s.canvas.toDataURL('image/jpeg', 0.9);
+  }
+  function captioned(data, caption) {
+    return new Promise(function (res) {
+      var im = new Image();
+      im.onload = function () {
+        var h = Math.round(1000 * im.height / im.width), s = sheet(caption, 140 + h);
+        s.x.drawImage(im, 0, 130, 1000, h);
+        res(s.canvas.toDataURL('image/jpeg', 0.8));
+      };
+      im.onerror = function () { res(data); };
+      im.src = data;
+    });
+  }
+  function smaller(data, edge) {
+    return new Promise(function (res) {
+      var im = new Image();
+      im.onload = function () {
+        var k = Math.min(1, edge / Math.max(im.width, im.height)), c = document.createElement('canvas');
+        c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+        c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+        res(c.toDataURL('image/jpeg', 0.6));
+      };
+      im.onerror = function () { res(data); };
+      im.src = data;
+    });
+  }
+
+  function sitePages() {
+    var all; try { all = JSON.parse(localStorage.getItem('hySite') || '{}') || {}; } catch (e) { all = {}; }
+    return all[tripKey()] || [];
+  }
+  function tripKey() { return val('pki') || val('td'); }
+  function sentList() { try { return JSON.parse(localStorage.getItem('hySent') || '[]') || []; } catch (e) { return []; } }
+  function isSent() { return !!val('pki') && sentList().indexOf(sentMark()) !== -1; }
+
+  /* What is in, and what is missing. state: ok, miss or none (nothing needed). */
+  function checklist() {
+    var out = [];
+    function row(label, state, detail, go) { out.push({ label: label, state: state, detail: detail, go: go }); }
+    var miss = [['pki', 'pickup number'], ['customerSelect', 'customer'], ['tki', 'tanker']].filter(function (f) { return !val(f[0]); }).map(function (f) { return f[1]; });
+    row('Trip details', miss.length ? 'miss' : 'ok', miss.length ? 'No ' + miss.join(', ') : 'Pickup ' + val('pki'), 'home');
+    var timed = val('arrivalDate') && val('arrivalTime') && val('departureDate') && val('departureTime');
+    row('Arrival and departure times', timed ? 'ok' : 'miss', timed ? nice(val('arrivalTime')) + ' to ' + nice(val('departureTime')) : 'Not filled in', 'customer');
+    [['pre', 'Pre-trip inspection'], ['post', 'Post-trip inspection']].forEach(function (p) {
+      var x = inspFor(p[0]), m = x && marks(x);
+      row(p[1], x && !m.unmarked ? 'ok' : 'miss', !x ? 'Not done' : m.unmarked ? m.unmarked + ' items not marked' : m.concerns ? 'Done, ' + m.concerns + ' marked concern' : 'Done', 'inspection:' + p[0]);
+    });
+    var n = bills().filter(tripBill).length;
+    row('Signed bill', n ? 'ok' : 'miss', n ? n + (n === 1 ? ' page' : ' pages') : 'No pages yet', 'signed');
+    var owed = owedItems(), bare = owed.filter(function (x) { return !x.rcpt; }).length;
+    var total = owed.reduce(function (s, x) { return s + x.amt; }, 0) + detention();
+    if (!owed.length) row('Money owed to you', total ? 'ok' : 'none', total ? money(total) + ' detention' : 'Nothing to claim', 'pocket');
+    else row('Money owed to you', bare ? 'miss' : 'ok', money(total) + (bare ? ', ' + bare + ' without a receipt picture' : ', receipts in'), 'pocket');
+    var site = sitePages().length;
+    row('Site checklist', site ? 'ok' : 'none', site ? site + ' pages' : 'None for this trip', 'site');
+    return out;
+  }
+
+  /* Puts the whole trip in one PDF. Everything on the screen is read right away, so the
+     form can be cleared while the pictures are still loading. */
+  function buildPack(limit) {
+    var owed = owedItems(), mine = bills().filter(tripBill), site = sitePages();
+    var pre = inspFor('pre'), post = inspFor('post');
+    var name = 'trip-' + tripKey() + '.pdf';
+    var pages = [Promise.resolve(reportPage(owed))];
+    if (pre) pages.push(Promise.resolve(inspPage(pre)));
+    mine.forEach(function (b) { pages.push(rcptGet(b.id)); });
+    if (post) pages.push(Promise.resolve(inspPage(post)));
+    owed.forEach(function (x) { if (x.rcpt) pages.push(rcptGet(x.rcpt).then(function (d) { return d ? captioned(d, 'RECEIPT ' + money(x.amt)) : ''; })); });
+    site.forEach(function (id) { pages.push(rcptGet(id)); });
+    return Promise.all(pages).then(function (datas) {
+      var lost = datas.filter(function (d) { return !d; }).length;
+      datas = datas.filter(Boolean);
+      function fit(list, edge) {
+        var pdf = makePdf(list);
+        if (pdf.size <= limit || edge < 700) return pdf;
+        return Promise.all(datas.map(function (d) { return smaller(d, edge); })).then(function (l) { return fit(l, edge - 300); });
+      }
+      return Promise.resolve(fit(datas, 1600)).then(function (pdf) {
+        return { file: new File([pdf], name, { type: 'application/pdf' }), pages: datas.length, lost: lost, bills: mine.map(function (b) { return b.id; }) };
+      });
+    });
+  }
+
+  /* Built when the checklist is shown, because a phone only opens its share sheet straight from a tap. */
+  var pack = null, packSig = '', armed = false;
+  function signature() {
+    return JSON.stringify([val('pki'), val('td'), val('customerSelect'), val('tki'), val('nts'), val('arrivalTime'), val('departureTime'),
+      owedItems(), bills().filter(tripBill).map(function (b) { return b.id; }), sitePages(), inspFor('pre'), inspFor('post')]);
+  }
+  function paintSend() {
+    var rows = checklist();
+    var miss = rows.filter(function (r) { return r.state === 'miss'; }).length;
+    var html = rows.map(function (r) {
+      return '<button type="button" class="hy-checkrow ' + r.state + '" data-goto="' + r.go + '"><i>' + (r.state === 'ok' ? '✓' : r.state === 'miss' ? '✗' : '–') + '</i><span><b>' + r.label + '</b><small>' + esc(r.detail) + '</small></span></button>';
+    }).join('');
+    if ($('hyCheck').dataset.html !== html) { $('hyCheck').innerHTML = html; $('hyCheck').dataset.html = html; }
+    var sig = signature();
+    if (sig !== packSig) {
+      packSig = sig; pack = null; armed = false;
+      buildPack(18e6).then(function (p) { if (packSig === sig) { pack = p; paintButton(miss); } },
+        function () { if (packSig === sig) { packSig = ''; toast('Could not put the pages together. Go back and try again.'); } });
+    }
+    paintButton(miss);
+  }
+  function paintButton(miss) {
+    var b = $('hySendBtn');
+    var to = window.ndGetContactEmail('dispatch', '');
+    b.disabled = !pack;
+    b.dataset.miss = miss;
+    b.textContent = !pack ? 'Getting it ready…' : armed ? 'Tap again to send without them' : miss ? 'Send anyway (' + miss + ' missing)' : '✓ Send to Daniel';
+    $('hySendInfo').textContent = (pack ? 'One email, one PDF: ' + pack.pages + (pack.pages === 1 ? ' page, ' : ' pages, ') + (pack.file.size / 1e6).toFixed(1) + ' MB. ' + (pack.lost ? pack.lost + ' pictures are not on this phone. ' : '') : '') +
+      (to ? "Your phone's share list opens. Pick your mail app, then paste in To: the address is already copied." : 'There is no address for Daniel on this phone yet (Menu, Setup link).');
+    $('hySentLine').textContent = isSent() ? 'This trip was already handed to your mail app. You can send it again.' : '';
+  }
+  window.hySendDaniel = function () {
+    if (!pack) return;
+    var miss = +$('hySendBtn').dataset.miss;
+    if (miss && !armed) { armed = true; paintButton(miss); return; }
+    armed = false;
+    var mail = window.sendEmail(true);
+    var subject = 'Dispatch Report - pickup ' + (val('pki') || '(none)') + ' - ' + (val('tki') || 'Trailer') + ' - ' + val('td') + ' (BOL scan)';
+    var sending = pack;
+    sharePictures([sending.file], subject, mail.body).then(function (went) {
+      if (went === false) return;
+      if (val('pki')) {
+        var l = sentList(); l.push(sentMark()); localStorage.setItem('hySent', JSON.stringify(l.slice(-300)));
+      }
+      var ids = {}; sending.bills.forEach(function (i) { ids[i] = 1; });
+      var today = new Date().toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric' });
+      saveBills(bills().map(function (x) { if (ids[x.id]) { x.sent = today; x.pickup = x.pickup || val('pki'); } return x; }));
+      saveTripQuietly();
+      queuePacket();
+      packSig = ''; refresh();
+    });
+  };
+
+  /* ── Closing a trip, and the copy to the drop box ────────────────────── */
+  /* A trip counts as run once something after loading was done on it. */
+  function tripRun() {
+    return !!(val('departureTime') || bills().filter(tripBill).length || inspFor('post') || isSent());
+  }
+  /* Keeps the finished trip in Saved trips and lines up its copy for the drop box. */
+  function closeTrip() {
+    if (window.hyEditing()) return;
+    if (!val('pki')) return;
+    saveTripQuietly();
+    queuePacket();
+  }
+  window.hyCloseTrip = closeTrip;
+  /* A new bill with a different number: the trip on screen is finished. */
+  window.hyNewTripIf = function (next) {
+    var now = val('pki');
+    if (!next || !now || String(next) === now || !tripRun()) return;
+    closeTrip();
+    window.hyStartFresh();
+    toast('Trip ' + now + ' saved. Starting the new one.');
+  };
+  window.hyClearQuestion = function () {
+    var pk = val('pki');
+    if (!pk) return 'Clear this form?';
+    return 'Start a new trip? Pickup ' + pk + ' is kept in Saved trips' + (isSent() ? '.' : ', but it has NOT been sent to Daniel.');
+  };
+
+  var flushing = false;
+  function queue() { try { return JSON.parse(localStorage.getItem('hyQueue') || '[]') || []; } catch (e) { return []; } }
+  function saveQueue(l) { localStorage.setItem('hyQueue', JSON.stringify(l)); }
+  function dropBoxOn() { return !!(window.NickeyDropBox && window.NickeyDropBox.isOn()); }
+  function queuePacket() {
+    if (!dropBoxOn()) return;
+    var pickup = val('pki'), date = val('td');
+    var id = 'Q-' + (pickup || date);
+    buildPack(9e6).then(function (p) {
+      return new Promise(function (res, rej) {
+        var f = new FileReader();
+        f.onload = function () { res(f.result.split(',')[1]); };
+        f.onerror = rej;
+        f.readAsDataURL(p.file);
+      }).then(function (b64) { return rcptPut(id, b64); }).then(function () {
+        var l = queue().filter(function (x) { return x.id !== id; });
+        l.push({ id: id, pickup: pickup, date: date, name: p.file.name });
+        saveQueue(l);
+        flush();
+      });
+    }).catch(function (e) { console.error('Trip copy not queued', e); });
+  }
+  /* Sends waiting trip copies, one at a time. Anything that fails stays for later. */
+  function flush() {
+    if (flushing || !navigator.onLine) return;
+    var url = localStorage.getItem('nickeyDropBoxUrl'), code = localStorage.getItem('nickeyDropBoxCode');
+    var item = queue()[0];
+    if (!item || !code || !GOOD_DROP.test(url || '')) return;
+    flushing = true;
+    rcptGet(item.id).then(function (b64) {
+      if (!b64) return true;
+      return fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ code: code, driver: localStorage.getItem('currentDriver') || '', action: 'packet', data: { pickup: item.pickup, date: item.date, name: item.name, pdf: b64 } })
+      }).then(function (r) { return r.ok ? r.json() : null; }).then(function (reply) { return !!(reply && reply.ok); });
+    }).then(function (done) {
+      flushing = false;
+      if (!done) return;
+      saveQueue(queue().filter(function (x) { return x.id !== item.id; }));
+      rcptDrop(item.id);
+      flush();
+    }, function () { flushing = false; });
+  }
+  window.hyFlush = flush;
+
+  /* ── Scan (first scan of the bill) ───────────────────────────────────── */
+  window.hyGallery = function () { window.openBolScanner(); window.pickBolGallery(); };
+
+  /* ── Signed bill (second scan, goes to Daniel) ───────────────────────── */
+  /* Kept on this phone, filed under the trip's pickup number. */
+  function bills() { try { return JSON.parse(localStorage.getItem('hyBills') || '[]') || []; } catch (e) { return []; } }
+  function saveBills(l) { localStorage.setItem('hyBills', JSON.stringify(l)); }
+  function tripBill(b) { return b.pickup ? b.pickup === val('pki') : b.date === val('td'); }
+  function keepBill(data) {
+    var id = 'BILL-' + Date.now() + '-' + Math.floor(Math.random() * 100000);
+    return rcptPut(id, data).then(function () {
+      var l = bills(); l.push({ id: id, date: val('td'), pickup: val('pki'), sent: '' }); saveBills(l);
+    });
+  }
+  window.hyAddBill = function () { $('hyBillCam').value = ''; $('hyBillCam').click(); };
+  window.hyPickBills = function () { $('hyBillPick').value = ''; $('hyBillPick').click(); };
+  function addBillFiles(list) {
+    var files = Array.prototype.slice.call(list || []);
+    return files.reduce(function (p, f) {
+      return p.then(function () { return shrink(f, 2000, 0.8).then(keepBill); });
+    }, Promise.resolve()).then(function () { paintBills(); refresh(); }, function () { paintBills(); toast('A picture could not be saved. Check the pages below.'); });
+  }
+  function pageRow(b, label, sent) {
+    var row = document.createElement('div'); row.className = 'hy-paper';
+    var img = document.createElement('img'); img.className = 'hy-page'; img.alt = label;
+    rcptGet(b.id).then(function (d) { img.src = d; });
+    img.onclick = function () { window.hyPaperShowId(b.id); };
+    var text = document.createElement('div');
+    text.style.flex = '1';
+    text.textContent = label;
+    var btn = document.createElement('button'); btn.type = 'button';
+    btn.textContent = sent ? 'Send again' : '✕';
+    btn.onclick = function () {
+      if (sent) { saveBills(bills().map(function (x) { if (x.id === b.id) x.sent = ''; return x; })); paintBills(); refresh(); }
+      else if (confirm('Remove this page?')) { saveBills(bills().filter(function (x) { return x.id !== b.id; })); rcptDrop(b.id); paintBills(); refresh(); }
+    };
+    row.append(img, text, btn);
+    return row;
+  }
+  function paintBills() {
+    var box = $('hyBillPages'); if (!box) return;
+    var waiting = bills().filter(function (b) { return !b.sent; });
+    var mine = waiting.filter(tripBill), other = waiting.filter(function (b) { return !tripBill(b); });
+    $('hySignedFor').textContent = val('pki') ? 'Pickup # ' + val('pki') : 'No pickup number yet';
+    box.replaceChildren.apply(box, mine.map(function (b, i) { return pageRow(b, 'Page ' + (i + 1), false); }));
+    var o = $('hyBillsOther');
+    o.replaceChildren();
+    if (other.length) {
+      var h = document.createElement('h3'); h.textContent = 'From other trips, not sent yet';
+      var p = document.createElement('p'); p.className = 'hy-hint';
+      p.textContent = 'Open that trip from Saved trips, then send it from End of trip.';
+      o.append(h, p);
+      other.forEach(function (x) { o.appendChild(pageRow(x, x.pickup ? 'Pickup ' + x.pickup : x.date, false)); });
+    }
+    var sent = bills().filter(function (b) { return b.sent; }).reverse().slice(0, 40);
+    if (sent.length) $('hyBillsSent').replaceChildren.apply($('hyBillsSent'), sent.map(function (b) { return pageRow(b, 'Pickup ' + (b.pickup || '—') + ', sent ' + b.sent, true); }));
+    else $('hyBillsSent').textContent = 'None yet.';
+  }
+  function billState() {
+    var mine = bills().filter(tripBill);
+    var waiting = mine.filter(function (b) { return !b.sent; }).length;
+    return { waiting: waiting, sent: mine.length > 0 && !waiting };
+  }
+
+  /* One PDF with a page per picture, the way a scanner app sends it. */
+  function jpegSize(bytes) {
+    var i = 2;
+    while (i < bytes.length) {
+      if (bytes[i] !== 0xFF) { i++; continue; }
+      var m = bytes[i + 1];
+      if (m >= 0xC0 && m <= 0xC3) return { h: bytes[i + 5] * 256 + bytes[i + 6], w: bytes[i + 7] * 256 + bytes[i + 8] };
+      i += 2 + bytes[i + 2] * 256 + bytes[i + 3];
+    }
+    throw new Error('not a picture');
+  }
+  function makePdf(datas) {
+    var enc = new TextEncoder(), parts = [], size = 0, at = [];
+    function push(x) { var b = typeof x === 'string' ? enc.encode(x) : x; parts.push(b); size += b.length; }
+    function obj(n, body) { at[n] = size; push(n + ' 0 obj\n'); body(); push('\nendobj\n'); }
+    push('%PDF-1.4\n');
+    var kids = datas.map(function (_, i) { return (3 + i * 3) + ' 0 R'; }).join(' ');
+    obj(1, function () { push('<< /Type /Catalog /Pages 2 0 R >>'); });
+    obj(2, function () { push('<< /Type /Pages /Count ' + datas.length + ' /Kids [' + kids + '] >>'); });
+    datas.forEach(function (data, i) {
+      var bin = atob(data.split(',')[1]), jpg = new Uint8Array(bin.length);
+      for (var k = 0; k < bin.length; k++) jpg[k] = bin.charCodeAt(k);
+      var s = jpegSize(jpg), w = 612, h = Math.round(612 * s.h / s.w), n = 3 + i * 3;
+      var draw = 'q ' + w + ' 0 0 ' + h + ' 0 0 cm /Im0 Do Q';
+      obj(n, function () { push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + w + ' ' + h + '] /Resources << /XObject << /Im0 ' + (n + 2) + ' 0 R >> >> /Contents ' + (n + 1) + ' 0 R >>'); });
+      obj(n + 1, function () { push('<< /Length ' + draw.length + ' >>\nstream\n' + draw + '\nendstream'); });
+      obj(n + 2, function () {
+        push('<< /Type /XObject /Subtype /Image /Width ' + s.w + ' /Height ' + s.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpg.length + ' >>\nstream\n');
+        push(jpg); push('\nendstream');
+      });
+    });
+    var xref = size, count = 3 + datas.length * 3;
+    push('xref\n0 ' + count + '\n0000000000 65535 f \n');
+    for (var j = 1; j < count; j++) push(String(at[j]).padStart(10, '0') + ' 00000 n \n');
+    push('trailer\n<< /Size ' + count + ' /Root 1 0 R >>\nstartxref\n' + xref + '\n%%EOF\n');
+    return new Blob(parts, { type: 'application/pdf' });
+  }
+  window.hyMakePdf = makePdf;
+
+  /* ── First responder ─────────────────────────────────────────────────── */
+  /* UN numbers and ERG guides checked Dec 29, 2026 against NOAA CAMEO Chemicals. */
+  var HAZ = {
+    '2014': { name: 'Hydrogen peroxide, aqueous solution (20% to 60%)', erg: '140', cls: '5.1 Oxidizer, 8 Corrosive', sds: [['superd', 'Persynt 500 Super D']] },
+    '2015': { name: 'Hydrogen peroxide, stabilized (more than 60%)', erg: '143', cls: '5.1 Oxidizer, 8 Corrosive', sds: [] },
+    '3109': { name: 'Organic peroxide type F, liquid (peroxyacetic acid)', erg: '145', cls: '5.2 Organic peroxide', sds: [['vigorox', 'Vigorox WWT II'], ['spectrum', 'Spectrum 22']] }
+  };
+  function load() {
+    var t = val('tki').trim();
+    var byTrailer = /^SD/i.test(t) ? '2014' : /^ISO/i.test(t) ? '3109' : /^70/.test(t) ? '2015' : '';
+    var all = val('nts').match(/\bUN\s*#?\s*\d{4}\b/gi);   /* the newest bill's line comes last */
+    var bill = all ? all[all.length - 1].slice(-4) : '';
+    var typed = localStorage.getItem('hyTypedUN') || '';
+    typed = typed.indexOf(sentMark() + '|' + t + '|') === 0 ? typed.split('|').pop() : '';
+    var un = typed || bill || byTrailer;
+    if (un) return { kind: 'haz', un: un, info: HAZ[un] || null, from: typed ? 'typed' : bill ? 'bill' : 'trailer', other: byTrailer && byTrailer !== un ? byTrailer : '' };
+    return { kind: /^(DV|FB)/i.test(t) ? 'none' : 'unknown' };
+  }
+  function paintEms() {
+    var l = load(), b = $('hyEmsBtn'); if (!b) return;
+    b.classList.toggle('off', l.kind === 'none');
+    $('hyEmsSub').textContent = l.kind === 'haz' ? 'UN ' + l.un + ' on board. Tap here' : l.kind === 'none' ? 'No hazmat picked for this load' : 'Load not picked. Check the shipping paper';
+  }
+  function contact() {
+    var p = window.hyPrivate(), d = p.daniel || {};
+    var tel = String(d.phone || '').replace(/[^\d+]/g, '');
+    var html = '<div class="hy-card"><div class="hy-line"><span>Trailer</span><b>' + esc(val('tki') || '—') + '</b></div><div class="hy-line"><span>Carrier</span><b>Nickey Transportation</b></div></div>';
+    if (tel) html += '<a class="hy-big" href="tel:' + tel + '">📞 ' + esc(d.name || 'Carrier contact') + ' ' + esc(d.phone) + '</a>' + (d.title ? '<p class="hy-hint">' + esc((d.name || '') + ', ' + d.title) + '</p>' : '');
+    else html += '<button type="button" class="hy-ghost" onclick="hyGo(\'setup\')">Add the carrier contact\'s number</button>';
+    return html;
+  }
+  function unBox() {
+    return '<div class="fld"><label for="hyUN">UN number off the shipping paper</label><input id="hyUN" inputmode="numeric" maxlength="4" placeholder="4 digits"></div><button type="button" class="hy-ghost" onclick="hyShowUN()">Show this UN number</button>';
+  }
+  window.hyShowUN = function () {
+    var v = val('hyUN').trim();
+    if (!/^\d{4}$/.test(v)) { toast('Put in the 4 digits.'); return; }
+    localStorage.setItem('hyTypedUN', sentMark() + '|' + val('tki').trim() + '|' + v);
+    refresh();
+  };
+  function paintResponder() {
+    if (document.activeElement && document.activeElement.id === 'hyUN') return;
+    var l = load(), lbs = num(val('tw'));
+    var call = '<a class="hy-big hy-red" href="tel:+18004249300">📞 24-hour emergency: CHEMTREC 1-800-424-9300</a><p class="hy-hint">Also check the 24-hour number printed on the shipping paper.</p>';
+    var html;
+    if (l.kind === 'none') {
+      html = '<div class="hy-emshead off">No hazmat picked for this load</div><p>' + esc(val('tki')) + ' is a van or flatbed. If the shipping paper shows a UN number, type it here and the button turns red.</p>' + unBox() + contact();
+    } else if (l.kind === 'unknown') {
+      html = '<div class="hy-emshead">Load not identified</div><p><b>First responders:</b> check the shipping paper in the truck before you do anything with this load.</p>' + call + unBox() + contact();
+    } else {
+      var info = l.info || {};
+      html = '<div class="hy-emshead">For first responders and tow operators</div>' +
+        '<div class="hy-un"><span>UN number</span><b>' + esc(l.un) + '</b><span>' + (info.erg ? 'ERG Guide ' + info.erg : 'Look this number up in the ERG') + '</span></div>' +
+        (l.other ? '<div class="hy-warn">The trailer number points to UN ' + l.other + ' but the ' + (l.from === 'typed' ? 'number typed' : 'scanned bill') + ' says UN ' + esc(l.un) + '. Go by the shipping paper.</div>' : '') +
+        '<div class="hy-card"><div class="hy-line"><span>Chemical</span><b>' + esc(info.name || 'See the shipping paper') + '</b></div>' +
+        (info.cls ? '<div class="hy-line"><span>Class</span><b>' + info.cls + '</b></div>' : '') +
+        '<div class="hy-line"><span>Weight hauled</span><b>' + (lbs ? lbs.toLocaleString() + ' lb' : 'Not entered yet') + '</b></div></div>' + call +
+        (info.sds || []).map(function (x) { return '<a class="hy-ghost" href="sds.html?chem=' + x[0] + '">📄 Safety data sheet: ' + x[1] + '</a>'; }).join('') +
+        (l.un === '2015' ? '<p class="hy-hint">There is no safety data sheet for 70% peroxide in the app yet.</p>' : '') +
+        contact() +
+        '<p class="hy-hint">' + (l.from === 'typed' ? 'UN number typed from the shipping paper.' : l.from === 'bill' ? 'UN number from the scanned bill.' : 'Worked out from the trailer number.') + ' The shipping paper in the truck is the final word.</p>' +
+        (l.from === 'typed' ? unBox() : '');
+    }
+    $('hyResponder').innerHTML = html;
+  }
+
+  /* ── Install ─────────────────────────────────────────────────────────── */
+  var installOs = 'Android';
+  window.hyInstall = function (os) { installOs = os; window.hyCloseMenu(); paintInstall(); window.hyGo('install'); };
+  function steps(list) {
+    return '<div class="hy-card">' + list.map(function (t, i) { return '<div class="hy-line"><b>' + (i + 1) + '</b><span style="flex:1">' + t + '</span></div>'; }).join('') + '</div>';
+  }
+  function paintInstall() {
+    var h;
+    if (installOs === 'iPhone') {
+      h = '<h2>Install on iPhone</h2><p>Apple doesn\'t let a web page install itself, so it takes these taps in Safari.</p>' +
+        steps(['Open Haul Yeah in <b>Safari</b>.', 'Tap <b>•••</b> by the address bar, then <b>Share</b>. If you already see a Share button, tap that.', 'Scroll down and tap <b>Add to Home Screen</b>.', 'Tap <b>Add</b>.', 'Open it from the new icon, go to <b>Menu, Setup link</b>, and paste your setup link there. The icon does not share what Safari saved.']) +
+        '<div class="hy-point" aria-hidden="true">••• is down here<b>↘</b></div>';
+    } else {
+      var pc = installOs === 'Windows';
+      h = '<h2>Install on ' + installOs + '</h2><button type="button" class="hy-big" onclick="hyDoInstall()">Install Haul Yeah</button>' +
+        '<p class="hy-hint">Button doesn\'t do anything? Use ' + (pc ? 'Chrome or Edge' : 'Chrome') + ':</p>' +
+        steps(pc ? ['Open Haul Yeah in <b>Chrome</b> or <b>Edge</b>.', 'Click the <b>install icon</b> at the right end of the address bar.', 'Click <b>Install</b>.']
+          : ['Tap <b>⋮</b> at the top right.', 'Tap <b>Add to Home screen</b> or <b>Install app</b>.', 'Tap <b>Install</b>.']);
+    }
+    $('hyInstall').innerHTML = h;
+  }
+  window.hyDoInstall = function () {
+    var p = window._ndInstallPrompt;
+    if (!p) { toast('Your browser has no install button right now. Use the steps below.'); return; }
+    p.prompt();
+    p.userChoice.then(function () { window._ndInstallPrompt = null; });
+  };
+
+  /* ── Setup link ──────────────────────────────────────────────────────── */
+  var UNITS = ['Unit #52', 'Unit #94', 'Unit #45', 'Unit #37', 'Unit #5520 (BREN)'];
+  var FIELDS = [
+    ['dName', 'Carrier contact name', 'text'], ['dTitle', 'Their title', 'text'], ['dPhone', 'Their phone', 'tel'],
+    ['cDispatch', 'Dispatcher email', 'email'], ['copyTo', 'Also send my signed bills and pictures to', 'email'], ['cIntermodal', 'Intermodal dispatcher email', 'email'], ['cBookkeeper', 'Bookkeeper email', 'email'],
+    ['obsEmails', 'Site checklist problem emails (with commas)', 'text'], ['account', 'Cab card / account number', 'text'],
+    ['dropUrl', 'Drop box address', 'url'], ['dropCode', 'Drop box code', 'text'], ['dropOwner', 'Whose drop box it is', 'text'], ['botUrl', 'Bot address', 'url'], ['botKey', 'Bot key', 'text']
+  ];
+  function contacts() {
+    try { return JSON.parse(localStorage.getItem('nickeyContacts') || '[]') || []; } catch (e) { return []; }
+  }
+  function setContact(purpose, label, email) {
+    if (!email) return;
+    var list = contacts().length ? contacts() : window.getOrInitContacts();
+    var hit = list.filter(function (c) { return c.purpose === purpose; })[0];
+    if (hit) hit.email = email; else list.push({ label: label, email: email, purpose: purpose });
+    window.saveContactsStore(list);
+  }
+  function gather() {
+    var p = window.hyPrivate(), d = p.daniel || {};
+    var get = function (k) { return localStorage.getItem(k) || ''; };
+    return {
+      dName: d.name || '', dTitle: d.title || '', dPhone: d.phone || '',
+      cDispatch: window.ndGetContactEmail('dispatch', ''), cIntermodal: window.ndGetContactEmail('intermodal', ''), cBookkeeper: window.ndGetContactEmail('bookkeeper', ''),
+      copyTo: p.copyTo || '', dropOwner: p.dropOwner || (get('nickeyDropBoxUrl') ? get('currentDriver') : ''), obsEmails: p.obsEmails || '', account: p.account || '',
+      dropUrl: get('nickeyDropBoxUrl'), dropCode: get('nickeyDropBoxCode'), botUrl: get('nickeyBotApiUrl'), botKey: get('nickeyBotApiKey'),
+      units: p.units || {}
+    };
+  }
+  function paintSetup() {
+    var v = gather();
+    var html = FIELDS.map(function (f) { return '<div class="fld"><label for="hyS-' + f[0] + '">' + f[1] + '</label><input id="hyS-' + f[0] + '" type="' + f[2] + '" autocomplete="off" value="' + esc(v[f[0]]) + '"></div>'; }).join('');
+    html += '<h3>Trailer papers</h3>' + UNITS.map(function (u, i) {
+      var x = v.units[u] || {};
+      return '<div class="fld"><label>' + esc(u) + '</label><div class="hy-inline"><input id="hyS-vin' + i + '" placeholder="VIN" value="' + esc(x.vin || '') + '"><input id="hyS-plate' + i + '" placeholder="Plate" value="' + esc(x.plate || '') + '"></div></div>';
+    }).join('');
+    $('hySetupForm').innerHTML = html;
+    paintCopyNote();
+  }
+  function paintCopyNote() {
+    var owner = window.hyPrivate().dropOwner || 'the owner of the drop box';
+    $('hyCopyNote').hidden = !localStorage.getItem('nickeyDropBoxUrl');
+    $('hyCopyNote').textContent = 'Your trips, bills, inspections and receipts are copied to ' + owner + ' by themselves when you send a trip or start a new one.';
+  }
+  function readSetupForm() {
+    var v = {};
+    FIELDS.forEach(function (f) { v[f[0]] = val('hyS-' + f[0]).trim(); });
+    v.units = {};
+    UNITS.forEach(function (u, i) {
+      var vin = val('hyS-vin' + i).trim(), plate = val('hyS-plate' + i).trim();
+      if (vin || plate) v.units[u] = { vin: vin, plate: plate };
+    });
+    return v;
+  }
+  var GOOD_DROP = /^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/;
+  /* Writes only the fields that have something in them. */
+  function applySettings(v) {
+    var s = function (x) { return typeof x === 'string' ? x.trim().slice(0, 600) : ''; };
+    var more = {};
+    if (s(v.dName) || s(v.dPhone) || s(v.dTitle)) {
+      var old = window.hyPrivate().daniel || {};
+      more.daniel = { name: s(v.dName) || old.name || '', title: s(v.dTitle) || old.title || '', phone: s(v.dPhone) || old.phone || '' };
+    }
+    if (s(v.copyTo)) more.copyTo = s(v.copyTo);
+    if (s(v.dropOwner)) more.dropOwner = s(v.dropOwner);
+    if (s(v.obsEmails)) more.obsEmails = s(v.obsEmails);
+    if (s(v.account)) more.account = s(v.account);
+    if (v.units && typeof v.units === 'object') {
+      var units = window.hyPrivate().units || {};
+      UNITS.forEach(function (u) {
+        var x = v.units[u];
+        if (x && (s(x.vin) || s(x.plate))) units[u] = { vin: s(x.vin), plate: s(x.plate) };
+      });
+      more.units = units;
+    }
+    window.hySavePrivate(more);
+    setContact('dispatch', 'Dispatcher', s(v.cDispatch));
+    setContact('intermodal', 'Intermodal Dispatcher', s(v.cIntermodal));
+    setContact('bookkeeper', 'Bookkeeper', s(v.cBookkeeper));
+    if (GOOD_DROP.test(s(v.dropUrl))) localStorage.setItem('nickeyDropBoxUrl', s(v.dropUrl));
+    if (s(v.dropCode)) localStorage.setItem('nickeyDropBoxCode', s(v.dropCode));
+    if (/^https:\/\//.test(s(v.botUrl))) localStorage.setItem('nickeyBotApiUrl', s(v.botUrl));
+    if (s(v.botKey)) localStorage.setItem('nickeyBotApiKey', s(v.botKey));
+    if (s(v.geminiKey)) localStorage.setItem('geminiApiKey', s(v.geminiKey));
+  }
+  window.hySaveSetupForm = function (say) {
+    applySettings(readSetupForm());
+    paintCopyNote();
+    if (say) toast('Saved on this phone.');
+    refresh();
+  };
+  function b64(obj) {
+    var bytes = new TextEncoder().encode(JSON.stringify(obj)), bin = '';
+    bytes.forEach(function (b) { bin += String.fromCharCode(b); });
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function unb64(s) {
+    var bin = atob(s.replace(/-/g, '+').replace(/_/g, '/')), a = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) a[i] = bin.charCodeAt(i);
+    return JSON.parse(new TextDecoder().decode(a));
+  }
+  window.hyMakeLink = function () {
+    window.hySaveSetupForm(false);
+    var v = readSetupForm();
+    Object.keys(v).forEach(function (k) { if (!v[k] || (k === 'units' && !Object.keys(v[k]).length)) delete v[k]; });
+    if ($('hyIncludeKey').checked && localStorage.getItem('geminiApiKey')) v.geminiKey = localStorage.getItem('geminiApiKey');
+    if (!Object.keys(v).length) { toast('Fill something in first.'); return; }
+    var link = APP_URL + '#setup=' + b64(v);
+    $('hyLinkOut').innerHTML = '<p class="hy-hint">Text this only to a driver you trust. Anyone with it can read everything above.</p><div class="fld"><textarea readonly rows="4" id="hyLinkBox"></textarea></div><button type="button" class="hy-big" onclick="hyShareLink()">Send or copy the link</button>';
+    $('hyLinkBox').value = link;
+  };
+  window.hyShareLink = function () {
+    var link = val('hyLinkBox');
+    var copy = function () {
+      if (navigator.clipboard) navigator.clipboard.writeText(link).then(function () { toast('Link copied.'); }, function () { $('hyLinkBox').select(); });
+      else $('hyLinkBox').select();
+    };
+    if (navigator.share) navigator.share({ text: link }).catch(function (e) { if (!e || e.name !== 'AbortError') copy(); });
+    else copy();
+  };
+  function openLink(text) {
+    var m = /#setup=([A-Za-z0-9_-]+)/.exec(text || '');
+    if (!m) return false;
+    var v;
+    try { v = unb64(m[1]); } catch (e) { alert('That setup link is damaged. Ask for it again.'); return true; }
+    if (!v || typeof v !== 'object') return true;
+    var has = [];
+    if (v.dName || v.dPhone) has.push('Carrier contact');
+    if (v.cDispatch) has.push('Dispatch reports go to ' + v.cDispatch);
+    if (v.copyTo) has.push('Your signed bills and pictures also go to ' + v.copyTo);
+    if (v.cIntermodal) has.push('Intermodal mail goes to ' + v.cIntermodal);
+    if (v.cBookkeeper) has.push('Earnings mail goes to ' + v.cBookkeeper);
+    if (v.obsEmails) has.push('Site checklist problem emails');
+    if (v.account || v.units) has.push('Truck and trailer numbers');
+    if (v.dropUrl) has.push('Your trips, bills, inspections and receipts are copied to ' + (v.dropOwner || 'the owner of this drop box') + ' by themselves when you send or finish a trip');
+    if (v.botUrl) has.push('Trips come from ' + v.botUrl);
+    if (v.geminiKey) has.push('Bill-scan key');
+    if (confirm('Save these settings on this phone? Only say OK if you know who sent the link.\n\n• ' + has.join('\n• '))) {
+      applySettings(v);
+      $('hySetupForm').innerHTML = '';
+      toast('Settings saved on this phone.');
+    }
+    return true;
+  }
+  window.hyPasteSetup = function () {
+    if (!openLink(val('hyPaste').trim())) { toast('That is not a setup link.'); return; }
+    $('hyPaste').value = '';
+    paintSetup(); refresh();
+  };
+
+  /* ── Roadside additions ──────────────────────────────────────────────── */
+  function shops() {
+    try { return JSON.parse(localStorage.getItem('hyShops') || '[]') || []; } catch (e) { return []; }
+  }
+  window.hyAddShop = function () {
+    var name = prompt('Shop or roadside name (for example PacCentral):'); if (!name || !name.trim()) return;
+    var phone = prompt('Phone number:'); if (!phone || !phone.trim()) return;
+    var l = shops(); l.push({ name: name.trim(), phone: phone.trim() });
+    localStorage.setItem('hyShops', JSON.stringify(l)); window.openRoadsideEmergencies();
+  };
+  window.hyDropShop = function (i) {
+    if (!confirm('Remove this number?')) return;
+    var l = shops(); l.splice(i, 1); localStorage.setItem('hyShops', JSON.stringify(l)); window.openRoadsideEmergencies();
+  };
+  var PAPERS = [['vin', 'VIN'], ['title', 'Title'], ['reg', 'Registration / cab card']];
+  function paper(id) {
+    try { return (JSON.parse(localStorage.getItem('hyPapers') || '{}') || {})[id] || {}; } catch (e) { return {}; }
+  }
+  function setPaper(id, more) {
+    var all; try { all = JSON.parse(localStorage.getItem('hyPapers') || '{}') || {}; } catch (e) { all = {}; }
+    all[id] = Object.assign(all[id] || {}, more);
+    localStorage.setItem('hyPapers', JSON.stringify(all));
+  }
+  var paperFor = '';
+  window.hyPaperText = function (id, label) {
+    var t = prompt(label + ':', paper(id).text || ''); if (t === null) return;
+    setPaper(id, { text: t.trim() }); paintPapers();
+  };
+  window.hyPaperPhoto = function (id) {
+    paperFor = id;
+    var i = $('hyPaperInput'); i.value = ''; i.click();
+  };
+  window.hyPaperShow = function (id) { window.hyPaperShowId('PAPER-' + id); };
+  window.hyPaperShowId = function (key) {
+    rcptGet(key).then(function (d) {
+      if (!d) return;
+      var o = document.createElement('div'); o.className = 'hy-viewer';
+      var img = document.createElement('img'); img.src = d; img.alt = 'Saved paper';
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'hy-big'; b.textContent = 'Close';
+      b.onclick = function () { o.remove(); };
+      o.append(b, img); document.body.appendChild(o);
+    });
+  };
+  function paperRows(prefix) {
+    return PAPERS.map(function (p) {
+      var id = prefix + '-' + p[0], x = paper(id);
+      var arg = '\'' + id.replace(/['\\]/g, '') + '\'';
+      return '<div class="hy-paper"><div><b>' + p[1] + '</b><br><small>' + esc(x.text || '') + '</small></div><div>' +
+        '<button type="button" onclick="hyPaperText(' + arg + ',\'' + p[1] + '\')">' + (x.text ? 'Edit' : 'Type it') + '</button>' +
+        '<button type="button" onclick="hyPaperPhoto(' + arg + ')">📷</button>' +
+        (x.photo ? '<button type="button" onclick="hyPaperShow(' + arg + ')">View</button>' : '') + '</div></div>';
+    }).join('');
+  }
+  function paintPapers() {
+    var t = $('hyTruckPapers'); if (t) t.innerHTML = paperRows('truck');
+    var u = $('hyUnitPapers'); if (u) u.innerHTML = paperRows(u.dataset.unit);
+  }
+  window.hyRoadsideExtra = function (body) {
+    var d = document.createElement('div');
+    d.innerHTML = '<h3>Call for help</h3><a class="hy-big hy-red" href="tel:18003286103">📞 Element Trailer Repair, roadside</a>' +
+      '<a class="hy-big hy-red" href="tel:18002432476">📞 Element Fleet Roadside, 24/7</a>' +
+      shops().map(function (s, i) { return '<div class="hy-paper"><a class="hy-ghost" href="tel:' + esc(s.phone.replace(/[^\d+]/g, '')) + '">📞 ' + esc(s.name) + ' ' + esc(s.phone) + '</a><div><button type="button" onclick="hyDropShop(' + i + ')">✕</button></div></div>'; }).join('') +
+      '<button type="button" class="hy-ghost" onclick="hyAddShop()">+ Add PacCentral or a Peterbilt number</button>' +
+      '<h3>My truck papers</h3><div class="hy-card" id="hyTruckPapers">' + paperRows('truck') + '</div>';
+    body.appendChild(d);
+  };
+  window.hyUnitExtra = function (box, unit) {
+    var d = document.createElement('div');
+    var prefix = 'unit-' + unit.replace(/[^A-Za-z0-9]/g, '');
+    d.innerHTML = '<h3>Papers for this trailer</h3><div class="hy-card" id="hyUnitPapers" data-unit="' + prefix + '">' + paperRows(prefix) + '</div>';
+    box.appendChild(d);
+  };
+
+  /* ── Print shows the whole trip ──────────────────────────────────────── */
+  window.hyPrint = function () { window.hyCloseMenu(); window.print(); };
+
+  /* ── Trips entered in the older app ──────────────────────────────────── */
+  /* One way only: reads what the older app saved on this phone and adds it here.
+     Newer edits made here win, and nothing is written back. */
+  /* Lists kept beside the trips. Each entry from the older app is added once, so one
+     that is later removed here stays removed. */
+  function readList(s) { try { var v = JSON.parse(s || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; } }
+  function bringLists(P) {
+    var seen;
+    try { seen = JSON.parse(localStorage.getItem('hySeen') || '{}') || {}; } catch (e) { seen = {}; }
+    function fresh(list, id, v) {
+      var had = seen[list] || (seen[list] = []);
+      var k = String(id(v));
+      if (had.indexOf(k) >= 0) return false;
+      had.push(k);
+      return true;
+    }
+    function addNew(key, id, same) {
+      var old = readList(window.hyOldGet(key));
+      if (!old.length) return;
+      var mine = readList(localStorage.getItem(key)), n = 0;
+      old.forEach(function (v) {
+        if (!v || !fresh(key, id, v)) return;
+        if (mine.some(function (m) { return same ? same(m, v) : String(id(m)) === String(id(v)); })) return;
+        mine.push(v); n++;
+      });
+      if (n) localStorage.setItem(key, JSON.stringify(mine));
+    }
+    var byId = function (v) { return v.id || v.timestamp || v.savedAt || v.date || JSON.stringify(v); };
+    addNew('nickeyInspectionHistory', byId);
+    addNew('nickeyIntermodalHistory', byId);
+    addNew('nickeyCustomSDS', byId);
+    addNew('nickeySiteObservationHistory', byId);
+    addNew('nickeyContacts', JSON.stringify, function (m, v) {
+      return m.purpose === v.purpose && (!v.email || String(m.email).toLowerCase() === String(v.email).toLowerCase());
+    });
+
+    ['fuelStations', 'weeklyDeductions'].forEach(function (key) {
+      var old = window.hyOldGet(key);
+      if (!old || old === seen['was-' + key]) return;
+      var m = P.mergeSyncKey(key, localStorage.getItem(key), '', old, '', {});
+      if (m.changed) localStorage.setItem(key, m.value);
+      seen['was-' + key] = old;
+    });
+
+    /* Customers carry tank limits and pay rates: a newer edit in the older app wins. */
+    var name = function (c) { return String(c.name).trim().toLowerCase(); };
+    var oc = readList(window.hyOldGet('nickeyCustomers'));
+    if (oc.length) {
+      var mc = window.ndLoadCustomers(), at = {}, changed = false;
+      mc.forEach(function (c, i) { at[name(c)] = i; });
+      oc.forEach(function (c) {
+        if (!c || !c.name) return;
+        var i = at[name(c)];
+        if (i === undefined) {
+          if (fresh('customers', name, c)) { mc.push(c); changed = true; }
+          return;
+        }
+        fresh('customers', name, c);
+        if (String(c.updatedAt || '') > String(mc[i].updatedAt || '')) { mc[i] = Object.assign({}, mc[i], c); changed = true; }
+      });
+      if (changed) window.ndSaveCustomers(mc);
+    }
+    var ot = readList(window.hyOldGet('nickeyTrailers'));
+    if (ot.length) {
+      var mt = window.ndLoadTrailers(), n2 = 0;
+      ot.forEach(function (t) {
+        if (fresh('trailers', String, t) && !window.ndMatchTrailer(t, mt)) { mt.push(window.ndTrailerName(t)); n2++; }
+      });
+      if (n2) window.ndSaveTrailers(mt);
+    }
+    localStorage.setItem('hySeen', JSON.stringify(seen));
+  }
+
+  /* Photos waiting on a site checklist in the older app, copied once. */
+  function bringPhotos() {
+    if (localStorage.getItem('hyOldPhotos') || !window.indexedDB) return;
+    if (!window.hyOldGet('currentDriver') && !window.hyOldGet('nickeySiteObservationDraft')) return;
+    function open(n) {
+      return new Promise(function (ok, no) {
+        var r = indexedDB.open(n, 1);
+        r.onupgradeneeded = function () {
+          if (!r.result.objectStoreNames.contains('photos')) r.result.createObjectStore('photos', { keyPath: 'id' });
+        };
+        r.onsuccess = function () { ok(r.result); };
+        r.onerror = function () { no(r.error); };
+      });
+    }
+    function get(db) {
+      return new Promise(function (ok, no) {
+        var r = db.transaction('photos', 'readonly').objectStore('photos').get('draft');
+        r.onsuccess = function () { ok(r.result); };
+        r.onerror = function () { no(r.error); };
+      });
+    }
+    Promise.all([open('nickey-site-photos'), open('haulyeah-site-photos')]).then(function (d) {
+      return Promise.all([get(d[0]), get(d[1])]).then(function (r) {
+        if (!r[0] || (r[1] && r[1].photos && r[1].photos.length)) return;
+        return new Promise(function (ok, no) {
+          var tx = d[1].transaction('photos', 'readwrite');
+          tx.objectStore('photos').put(r[0]);
+          tx.oncomplete = ok; tx.onerror = function () { no(tx.error); };
+        });
+      });
+    }).then(function () { localStorage.setItem('hyOldPhotos', '1'); }).catch(function (e) { console.error('Photo copy failed', e); });
+  }
+
+  window.hyBringOver = function (say) {
+    if (say) window.hyCloseMenu();
+    var P = window.NickeyPersist;
+    if (!P || !window.hyOldGet) return;
+    var added = 0;
+    try {
+      var oldTombs = P.parseTombstones(window.hyOldGet('nickeyDeletedRecordIds'));
+      var ctx = { localTombs: P.loadTombstones(), remoteTombs: oldTombs };
+      var oldRecs = window.hyOldGet('nickeySavedRecords');
+      if (oldRecs) {
+        var mine = P.loadRecords().records || [];
+        var m = P.mergeSyncKey('nickeySavedRecords', JSON.stringify(mine), '', oldRecs, '', ctx);
+        if (m.changed && !m.skippedCorrupt) {
+          var merged = JSON.parse(m.value);
+          if (JSON.stringify(merged) !== JSON.stringify(mine)) {
+            added = Math.max(0, merged.length - mine.length);
+            P.writeRecords(merged);
+          }
+        }
+      }
+      var oldBuys = window.hyOldGet('nickeyBuys');
+      if (oldBuys) {
+        var b = P.mergeSyncKey('nickeyBuys', localStorage.getItem('nickeyBuys'), '', oldBuys, '', {});
+        if (b.changed) localStorage.setItem('nickeyBuys', b.value);
+      }
+      bringLists(P);
+      if (window.loadSavedRecords) window.loadSavedRecords();
+      if (window.reloadHamburgerLists) window.reloadHamburgerLists();
+    } catch (e) {
+      console.error('Bring over failed', e);
+      if (say) toast('Could not read the old app\'s trips.');
+      return;
+    }
+    if (say) toast(added ? added + ' trips brought over.' : 'Nothing new in the old app on this phone.');
+    else if (added) toast(added + ' trips brought over from the old app.');
+    refresh();
+  };
+
+  /* On a phone that used the older app, take the private details it already shows
+     (truck numbers and report addresses) so they need not be typed again. They are
+     saved on the phone only. */
+  function privateFromOld() {
+    if (localStorage.getItem('hyOldPrivate')) return;
+    if (!window.hyOldGet('currentDriver') && !window.hyOldGet('nickeySavedRecords')) return;
+    var get = function (f) { return fetch(new URL('/nickey-pro-dispatch/' + f, location.origin)).then(function (r) { return r.ok ? r.text() : ''; }); };
+    Promise.all([get('index.html'), get('site-observation.html')]).then(function (pages) {
+      var app = pages[0];
+      if (!app) return;
+      var p = window.hyPrivate(), v = { units: {} }, m;
+      var re = /\{name:"(Unit #[^"]+)",vin:"([^"]+)",plate:"([^"]+)"\}/g;
+      while ((m = re.exec(app))) if (!(p.units || {})[m[1]]) v.units[m[1]] = { vin: m[2], plate: m[3] };
+      m = /Cab Card \/ Account Number<\/div><div[^>]*>([^<]+)</.exec(app);
+      if (m && !p.account) v.account = m[1];
+      var c = /\{label:'[^']*', email:'([^']+)', purpose:'(dispatch|intermodal|bookkeeper)'\}/g;
+      while ((m = c.exec(app))) {
+        var key = m[2] === 'dispatch' ? 'cDispatch' : m[2] === 'intermodal' ? 'cIntermodal' : 'cBookkeeper';
+        if (!window.ndGetContactEmail(m[2], '')) v[key] = m[1];
+      }
+      var obs = /class="nonconf">([\s\S]*?)<\/p>/.exec(pages[1] || '');
+      if (obs && !p.obsEmails) v.obsEmails = (obs[1].match(/mailto:[^"]+/g) || []).map(function (x) { return x.slice(7); }).join(', ');
+      applySettings(v);
+      localStorage.setItem('hyOldPrivate', '1');
+      refresh();
+    }).catch(function () {});
+  }
+
+  /* ── Wiring ──────────────────────────────────────────────────────────── */
+  function start() {
+    var ua = navigator.userAgent;
+    installOs = /iPhone|iPad/.test(ua) ? 'iPhone' : /Windows/.test(ua) ? 'Windows' : 'Android';
+    paintInstall();
+    paintWhat();
+    window.hyTab('arrive');
+    preview();
+    $('hyCheck').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      var to = b.dataset.goto;
+      if (to === 'site') location.href = 'site-observation.html';
+      else if (to.indexOf('inspection:') === 0) location.href = 'inspection.html?type=' + to.split(':')[1] + '&back=send';
+      else window.hyGo(to);
+    });
+    /* A different number typed over a trip that was run: ask if it is a new trip. */
+    var before = '';
+    $('pki').addEventListener('focus', function () { before = this.value; });
+    $('pki').addEventListener('change', function () {
+      var next = this.value, was = before;
+      before = next;
+      if (!was || !next || next === was || window.hyEditing()) return;
+      this.value = was;
+      var run = tripRun();
+      if (run && confirm('New trip? OK keeps trip ' + was + ' in Saved trips and starts fresh. Cancel just fixes the number.')) {
+        closeTrip();
+        window.hyStartFresh();
+      }
+      this.value = next;
+      window.upPk(); window.saveFormState(); refresh();
+    });
+    window.addEventListener('online', flush);
+    document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') flush(); });
+    setInterval(flush, 60000);
+    setTimeout(flush, 3000);
+    $('hyWhat').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      what = b.dataset.what; paintWhat();
+    });
+    $('hyRcptInput').addEventListener('change', function () {
+      var f = this.files && this.files[0]; if (!f) return;
+      shrink(f).then(function (d) { pending = d; preview(); }, function () { toast('That picture would not open. Try again.'); });
+    });
+    var pi = document.createElement('input');
+    pi.type = 'file'; pi.accept = 'image/*'; pi.id = 'hyPaperInput'; pi.hidden = true;
+    pi.addEventListener('change', function () {
+      var f = this.files && this.files[0]; if (!f || !paperFor) return;
+      var id = paperFor;
+      shrink(f).then(function (d) { return rcptPut('PAPER-' + id, d); }).then(function () {
+        setPaper(id, { photo: true }); paintPapers(); toast('Picture saved on this phone.');
+      }).catch(function () { toast('Could not save that picture.'); });
+    });
+    document.body.appendChild(pi);
+    ['hyBillCam', 'hyBillPick'].forEach(function (id) {
+      $(id).addEventListener('change', function () { addBillFiles(this.files); });
+    });
+    paintBills();
+    document.addEventListener('input', later);
+    document.addEventListener('change', later);
+    document.addEventListener('click', later);
+    new MutationObserver(later).observe($('reimbContainer'), { childList: true });
+    window.addEventListener('hashchange', function () {
+      if (location.hash.indexOf('#setup=') === 0) { takeHash(); return; }
+      show();
+    });
+    function takeHash() {
+      var link = location.hash;
+      history.replaceState(null, '', location.pathname + location.search);
+      openLink(link);
+      show();
+    }
+    document.addEventListener('ndsync:pulled', later);
+    window.addEventListener('pageshow', function () { window.hyBringOver(false); later(); });
+    var splash = $('splashOverlay');
+    setTimeout(function () { if (splash) splash.remove(); }, 900);
+    if (location.hash.indexOf('#setup=') === 0) takeHash(); else show();
+    window.hyBringOver(false);
+    bringPhotos();
+    privateFromOld();
+  }
+  window.hyStart = start;
+}());

@@ -1,0 +1,2564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>Haul Yeah</title>
+<script src="hy-store.js"></script>
+<meta name="theme-color" content="#FF8200">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512-2.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Haul Yeah">
+<link rel="stylesheet" href="nickey-shared.css">
+<style>
+body{font-family:'Barlow',sans-serif;background:#fff;color:#24201C;min-height:100vh;font-size:17.5px}
+.splash-overlay{position:fixed;inset:0;background:#fff;z-index:9999;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity 0.7s ease;overflow:hidden}
+.splash-overlay.hidden{opacity:0;pointer-events:none}
+.splash-title{font-family:'Barlow Condensed',sans-serif;font-size:2.4rem;letter-spacing:6px;color:#B35A00;margin-bottom:1.5rem;text-align:center;line-height:1;text-shadow:0 0 20px rgba(255,215,0,0.5);z-index:5}
+.splash-version{font-size:0.9rem;letter-spacing:3px;color:#24201C;margin-top:0.4rem}
+.splash-truck-wrap{position:relative;width:90%;max-width:520px;filter:drop-shadow(0 10px 30px rgba(0,0,0,0.8))}
+.splash-truck-img{width:100%;height:auto;display:block;position:relative;z-index:2}
+.splash-flames{position:absolute;top:0;left:0;right:0;bottom:0;background:radial-gradient(ellipse at center, rgba(255,140,0,0.6) 0%, rgba(255,69,0,0.3) 30%, transparent 60%);z-index:1;pointer-events:none;animation:flamePulse 0.6s ease-in-out infinite;mix-blend-mode:screen}
+@keyframes flamePulse{0%,100%{opacity:0.7;transform:scale(1)}50%{opacity:1;transform:scale(1.04)}}
+.splash-headlights{position:absolute;top:0;left:0;right:0;bottom:0;background:radial-gradient(ellipse 30% 20% at 35% 60%, rgba(255,255,200,0.9) 0%, transparent 50%),radial-gradient(ellipse 30% 20% at 65% 60%, rgba(255,255,200,0.9) 0%, transparent 50%);z-index:3;pointer-events:none;animation:headlightFlash 1.2s ease-in-out infinite;mix-blend-mode:screen}
+@keyframes headlightFlash{0%,40%,100%{opacity:0.2}20%{opacity:1}60%,80%{opacity:0.4}}
+.splash-loading{margin-top:2rem;display:flex;gap:10px;z-index:5}
+.splash-loading span{width:10px;height:10px;background:#FF8200;border-radius:50%;animation:splashDot 1.4s ease-in-out infinite}
+.splash-loading span:nth-child(2){animation-delay:0.2s}
+.splash-loading span:nth-child(3){animation-delay:0.4s}
+@keyframes splashDot{0%,80%,100%{transform:scale(0.5);opacity:0.4}40%{transform:scale(1);opacity:1}}
+.hdr{background:#fff;padding:15px 16px;display:flex;align-items:center;justify-content:space-between;border-bottom:3px solid #FF8200;position:sticky;top:0;z-index:100}
+.hdr-logo{font-family:'Barlow Condensed',sans-serif;font-size:24px;font-weight:700;color:#24201C}
+.driver-badge{font-size:14.5px;color:#1E7B34;font-weight:600}
+.hamburger{font-size:28px;cursor:pointer;padding:5px 10px;color:#B35A00}
+/* .sec .sh .st .sb — from nickey-shared.css */
+.fld{margin-bottom:18px}
+.fld label{font-size:14px;font-weight:600;color:#24201C;letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:7px}
+.fld input,.fld select,.fld textarea{border:1.8px solid #F2C796;border-radius:var(--rad);padding:14px;font-size:18px;background:#FFF8F0;color:#24201C;width:100%;outline:none}
+.fld input:focus,.fld select:focus{border-color:#FF8200}
+.pkwrap{position:relative}
+.pkdisp{font-family:'Barlow Condensed',sans-serif;font-size:42px;font-weight:700;letter-spacing:3px;margin-top:8px}
+.pb{color:#24201C}
+.pr{color:#B35A00}
+.tankwarn-box{border-radius:10px;padding:20px;border:3px solid #F2C796;margin:14px 0}
+.tankwarn-box.safe{border-color:#1E7B34;background:#E6F4E9}
+.tankwarn-box.caution{border-color:#FF8200;background:#FFF3E6}
+.tankwarn-box.danger{border-color:#cc0000;background:#FDE7E5;animation:dangerPulse 0.6s infinite}
+@keyframes dangerPulse{0%{border-color:#cc0000;background:#FDE7E5}50%{border-color:#ff0000;background:#FDE7E5}100%{border-color:#cc0000;background:#FDE7E5}}
+.tankwarn-box.danger #tankStatusTxt{animation:textBlink 0.6s infinite}
+@keyframes textBlink{0%,100%{opacity:1}50%{opacity:0.2}}
+.customer-select,.trailer-select{font-size:18px;padding:14px}
+.site-toggle{display:block;width:100%;margin:0 0 14px;padding:14px 8px;font-family:inherit;font-size:16px;font-weight:700;letter-spacing:1px;color:#B35A00;background:#FFF3E6;border:2px solid #FF8200;border-radius:10px;cursor:pointer}
+.site-card{background:#FFF3E6;border:2px solid #FF8200;border-radius:10px;padding:14px;margin-bottom:14px;color:#24201C}
+.site-label{font-size:12px;color:#B35A00;letter-spacing:1px;font-weight:700}
+.site-label-gap{margin-top:14px}
+.site-address{font-size:21px;font-weight:700;color:#24201C;margin:4px 0 10px;user-select:all}
+.site-buttons{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.site-go,.site-copy{display:block;text-align:center;padding:12px 6px;font-size:16px;font-weight:700;border-radius:6px;border:none;cursor:pointer;text-decoration:none;font-family:inherit}
+.site-go{background:#B35A00;color:#fff}
+.site-copy{background:#FFF3E6;color:#B35A00}
+.site-note{font-size:14px;color:#6B625A;margin-top:10px}
+.site-steps{margin:6px 0 0;padding-left:22px;font-size:16px;line-height:1.4}
+.site-steps li{margin-bottom:6px}
+.site-caution{margin-top:12px;background:#FDE7E5;border:1px solid #ff6666;border-radius:8px;padding:10px 12px}
+.site-caution-title{color:#B3261E;font-weight:700;letter-spacing:1px}
+.site-caution ul{margin:6px 0 0;padding-left:20px;font-size:16px;line-height:1.4}
+.reimb-row{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(9.75rem,1.2fr) auto;gap:10px;margin-bottom:14px;align-items:end}
+.reimb-row .fld{margin-bottom:0;min-width:0}
+.reimb-row .reimb-amt input{
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:28px;
+  font-weight:700;
+  letter-spacing:0.4px;
+  text-align:right;
+  padding:16px 12px;
+  min-height:58px;
+  line-height:1.1;
+  color:#B35A00;
+}
+.reimb-row .reimb-amt .nd-voice-wrap input{padding-right:48px !important}
+.reimb-remove{padding:12px 16px;background:#FDE7E5;color:#B3261E;border:none;border-radius:6px;font-size:15px;height:58px;min-height:58px;margin-top:0;cursor:pointer;white-space:nowrap}
+.reimb-total{font-family:'Barlow Condensed',sans-serif;font-size:28px;font-weight:700;text-align:right;color:#B35A00;margin-top:12px;padding:10px 0}
+@media (max-width:520px){
+  .reimb-row{
+    grid-template-columns:minmax(0,1fr) auto;
+    grid-template-areas:"desc desc" "amt remove";
+    column-gap:10px;
+    row-gap:8px;
+  }
+  .reimb-row .reimb-desc{grid-area:desc}
+  .reimb-row .reimb-amt{grid-area:amt}
+  .reimb-remove{grid-area:remove;align-self:end}
+  .reimb-row .reimb-amt input{font-size:32px;min-height:64px;padding:18px 14px}
+  .reimb-remove{height:64px;min-height:64px;padding:12px 18px}
+}
+.fuel-entry{background:#FFF8F0;border:1px solid #F2C796;border-radius:10px;padding:12px;margin-bottom:10px;position:relative}
+.fuel-entry .remove-fuel-btn{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;background:#FDE7E5;color:#B3261E;border:none;cursor:pointer;font-size:14px;display:flex;align-items:center;justify-content:center}
+.fuel-station-wrap{position:relative}
+.fuel-station-suggestions{position:absolute;top:100%;left:0;right:0;background:#FFF8F0;border:1px solid #F2C796;border-top:none;border-radius:0 0 8px 8px;max-height:180px;overflow-y:auto;z-index:10;display:none}
+.fuel-station-suggestions.show{display:block}
+.fuel-station-suggestion{padding:10px 14px;font-size:16px;cursor:pointer;color:#24201C;border-bottom:1px solid #F2C796}
+.fuel-station-suggestion:hover{background:#B35A00;color:#fff}
+.fuel-station-suggestion .uses{font-size:11px;color:#6B625A;margin-left:6px}
+.fuel-grand-total{background:#FFF3E6;border:1px solid #FF8200;border-radius:8px;padding:10px;text-align:right;margin-top:8px;font-family:'Barlow Condensed',sans-serif;font-size:18px;font-weight:700;color:#B35A00}
+.overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);display:none;z-index:200;align-items:flex-start;justify-content:center;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:16px 12px calc(32px + env(safe-area-inset-bottom,0px));touch-action:pan-y}
+.menu{background:#FFF8F0;width:85%;max-width:320px;border-radius:12px;padding:20px;border:2px solid #FF8200;margin:auto;flex-shrink:0}
+body.nd-menu-open{overflow:hidden}
+.menu-item{padding:16px;font-size:18px;font-weight:600;background:#FFF8F0;margin-bottom:10px;border-radius:8px;cursor:pointer;text-align:center;color:#24201C;text-decoration:none;display:block}
+.menu-item:hover{background:#FF8200;color:#fff}
+.edit-banner{display:none;background:linear-gradient(90deg,#B35A00 0%,#B35A00 100%);border:2px solid #FF8200;border-radius:10px;padding:12px 16px;margin-bottom:16px;color:#fff;font-family:'Barlow Condensed',sans-serif;align-items:center;justify-content:space-between;gap:12px}
+.edit-banner.active{display:flex}
+.edit-banner .edit-label{font-size:15px;font-weight:700;letter-spacing:1px}
+.edit-banner .edit-pickup{color:#B35A00;font-size:18px;font-weight:700;letter-spacing:1px}
+.edit-banner .exit-edit-btn{background:#FFF3E6;color:#B35A00;border:1px solid #FF8200;padding:8px 14px;border-radius:6px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.remaining-box{border-radius:10px;padding:16px;border:2px solid #FF8200;background:#FFF3E6;margin-top:14px;text-align:center}
+.remaining-box.empty{border-color:#cc0000;background:#FDE7E5;animation:dangerPulse 0.6s infinite}
+.remaining-box.low{border-color:#FF8200;background:#FFF3E6}
+.remaining-label{font-family:'Barlow Condensed',sans-serif;font-size:13px;color:#1E7B34;letter-spacing:2px;text-transform:uppercase;margin-bottom:8px}
+.remaining-value{font-family:'Barlow Condensed',sans-serif;font-size:36px;font-weight:700;color:#1E7B34;letter-spacing:1px}
+.remaining-box.low .remaining-value{color:#B35A00}
+.remaining-box.empty .remaining-value{color:#B3261E}
+.remaining-sub{font-size:12px;color:#6B625A;margin-top:4px;font-style:italic}
+.datetime-row{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;align-items:end}
+.datetime-row .date-input,.datetime-row .time-input{padding:14px;font-size:16px}
+.datetime-row .now-btn{height:52px;padding:0 14px;background:#B35A00;color:#fff;border:none;border-radius:8px;font-size:13px;font-weight:700;cursor:pointer;white-space:nowrap}
+.emerg-overlay{position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.92);display:none;z-index:300;align-items:flex-start;justify-content:center;overflow-y:auto}
+.emerg-modal{background:#fff;width:96%;max-width:520px;border-radius:14px;border:2px solid #cc0000;margin:10px auto 30px;padding-bottom:20px}
+.emerg-header{background:#cc0000;padding:16px 18px;border-radius:12px 12px 0 0;display:flex;align-items:center;justify-content:space-between}
+.emerg-title{font-family:'Barlow Condensed',sans-serif;font-size:20px;font-weight:700;color:#24201C;letter-spacing:1.5px;line-height:1.2}
+.emerg-close{background:#8a0000;color:#fff;padding:8px 16px;border-radius:8px;font-weight:600;cursor:pointer;border:none;font-size:15px}
+/* override shared .back-btn for index modal close buttons */
+.back-btn{display:block;width:calc(100% - 36px);margin:16px 18px 0;padding:14px;background:#FFF3E6;border:none;border-radius:8px;color:#B35A00;font-size:16px;font-weight:600;cursor:pointer;text-align:center}
+/* .autosave-pill — from nickey-shared.css */
+.action-btn{width:100%;padding:14px;background:#1E7B34;color:#fff;border:none;border-radius:8px;font-size:16px;font-weight:700;letter-spacing:1px;text-transform:uppercase;cursor:pointer;margin-bottom:12px}
+.action-btn.blue{background:#B35A00}
+.action-btn.gold{background:linear-gradient(135deg,#FFF3E6 0%,#FFF3E6 100%);color:#B35A00;border:1px solid #FF8200}
+.sds-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin-top:10px}
+.sds-card{background:#FFF8F0;border:2px solid #FF8200;border-radius:12px;padding:16px;color:#24201C;cursor:pointer;transition:transform 0.2s,box-shadow 0.2s}
+.sds-card:hover{transform:translateY(-4px);box-shadow:0 8px 20px rgba(255,215,0,0.3)}
+.sds-card h4{font-family:'Barlow Condensed',sans-serif;font-size:20px;color:#B35A00;margin-bottom:10px;border-bottom:1px solid #F2C796;padding-bottom:6px}
+.sds-card .hazard{color:#B3261E;font-weight:700}
+.sds-card .ppe{color:#1E7B34;font-weight:600}
+.sds-card ul{margin:10px 0;padding-left:20px;font-size:15px;line-height:1.4}
+.sds-card .btn{background:#FFF3E6;color:#B35A00;border:none;padding:8px 14px;border-radius:6px;font-size:14px;margin-top:10px;width:100%;cursor:pointer}
+.sds-card .btn:hover{background:#FF8200;color:#fff}
+
+/* Pay Analyzer specific */
+.pay-result-box{background:#E6F4E9;border:3px solid #1E7B34;border-radius:16px;padding:24px;text-align:center;margin:20px 0}
+.pay-result-value{font-family:'Barlow Condensed',sans-serif;font-size:52px;font-weight:800;color:#1E7B34;letter-spacing:2px}
+.pay-result-label{font-size:15px;color:#1E7B34;margin-top:6px;letter-spacing:1px}
+/* One bordered pickup field; mic + camera are in-flow trailing actions at the right end.
+   Do not position the mic against a shrink-to-fit input (that left it floating mid-field)
+   and do not let .nd-voice-wrap { width:100% } push the camera off the row. */
+.pk-field{display:flex;align-items:stretch;flex-wrap:nowrap;width:100%;max-width:100%;box-sizing:border-box;background:#FFF8F0;border:1.8px solid #F2C796;border-radius:8px}
+.pk-field:focus-within{border-color:#FF8200}
+.pk-field>.nd-voice-wrap,.fld .pk-field>#pki{flex:1 1 0% !important;min-width:0 !important;width:0 !important}
+.pk-field #pki{border:none !important;background:transparent !important;font-size:28px;text-align:center;padding:14px 8px !important;box-shadow:none;outline:none}
+.pk-field .nd-voice-wrap{position:relative;display:block}
+.pk-field .nd-voice-wrap #pki{width:100% !important}
+.pk-trailing{display:flex;align-items:center;flex-shrink:0;margin-left:auto;gap:2px;padding:0 6px 0 2px}
+.pk-trailing .nd-mic-btn{position:static !important;transform:none !important;top:auto !important;right:auto !important;width:40px;height:40px;min-width:40px}
+.pk-trailing .nd-mic-btn.active{animation:ndMicPulseFlat 0.7s ease-in-out infinite}
+.bol-cam-btn{width:44px;height:44px;min-width:44px;min-height:44px;background:#E6F4E9;color:#1E7B34;border:2px solid #1E7B34;border-radius:8px;font-size:22px;line-height:1;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center}
+.bol-cam-btn:active{background:#E6F4E9}
+.bol-cam-stage{position:relative;background:#fff;border-radius:12px;overflow:hidden;aspect-ratio:3/4;max-height:52vh}
+.bol-cam-video,.bol-cam-preview{width:100%;height:100%;object-fit:cover;display:block}
+.bol-cam-preview{position:absolute;inset:0;width:100%;height:100%}
+.bol-zoom-row{display:flex;align-items:center;justify-content:center;gap:12px;margin:12px 0}
+.bol-zoom-btn{width:48px;height:48px;border-radius:8px;border:1px solid #FF8200;background:#FFF3E6;color:#B35A00;font-size:24px;font-weight:700;cursor:pointer}
+.bol-cam-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.bol-cam-actions button{flex:1;min-width:28%;padding:14px 10px;border-radius:8px;font-size:15px;font-weight:700;cursor:pointer;border:none}
+.bol-mismatch{background:#FDE7E5;border:1px solid #cc0000;color:#B3261E;border-radius:8px;padding:12px;font-size:13px;line-height:1.4;margin-bottom:8px}
+.sr-toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px;padding-bottom:12px;border-bottom:1px solid #F2C796}
+.sr-row{display:flex;gap:10px;align-items:flex-start;background:#FFF8F0;border:1px solid #F2C796;border-radius:10px;padding:14px;margin-bottom:12px;position:relative}
+.sr-check{width:22px;height:22px;margin-top:4px;flex-shrink:0;accent-color:#FF8200}
+</style>
+<link rel="stylesheet" href="haul-yeah.css">
+</head>
+<body>
+<div class="splash-overlay" id="splashOverlay"><img src="icon-192.png" alt=""><div>HAUL YEAH</div></div>
+<header class="hy-hdr">
+  <img src="icon-192.png" alt="">
+  <div class="hy-title"><b>Haul Yeah</b><span class="driver-badge" id="driverBadge">👤 Loading...</span></div>
+  <button type="button" class="hy-menu-btn" id="hyMenuBtn" onclick="toggleMenu()">☰ Menu</button>
+  <button type="button" class="hy-menu-btn" id="hyHomeBtn" onclick="hyGo('home')" hidden>‹ Home</button>
+</header>
+<main class="hy-main">
+  <div class="autosave-pill" id="autosavePill">💾 Auto-saved</div>
+  <div class="edit-banner" id="editBanner">
+    <div><div class="edit-label">✏️ EDITING</div><div class="edit-pickup" id="editPickupLabel">Pickup #—</div></div>
+    <button class="exit-edit-btn" onclick="exitEditMode()">Exit Edit Mode</button>
+  </div>
+
+  <!-- HOME -->
+  <section class="screen" data-s="home">
+    <button type="button" class="hy-ems" id="hyEmsBtn" onclick="hyGo('responder')"><b>🚨 First Responder Emergency</b><small id="hyEmsSub">Tap here</small></button>
+    <div class="hy-card">
+      <div class="fld"><label for="pki">Trip / pickup #</label>
+        <div class="pkwrap">
+          <div class="pk-field" id="pkField">
+            <input type="text" id="pki" maxlength="12" inputmode="numeric" pattern="[0-9]*" oninput="upPk()" placeholder="Enter number">
+            <div class="pk-trailing" id="pkTrailing"></div>
+          </div>
+          <div class="pkdisp" id="pkd">PICKUP #</div>
+        </div>
+      </div>
+      <div class="fld"><label for="customerSelect">Customer</label><select id="customerSelect" class="customer-select" onchange="loadCustomerData()"><option value="">— Select Customer —</option></select></div>
+      <div class="fld"><label for="tki">Tanker / trailer #</label><select id="tki" class="trailer-select" onfocus="this.dataset.prev=this.value" onchange="ndTrailerChosen(this)"><option value="">— Select Trailer —</option></select></div>
+      <div class="fld"><label for="td">Pickup date</label><div class="hy-inline"><input type="date" id="td"><button type="button" class="hy-now" onclick="hySetToday()">Today</button></div></div>
+    </div>
+    <button type="button" id="siteToggle" class="site-toggle" style="display:none" aria-controls="siteCard" aria-expanded="false" onclick="ndToggleSite()"></button>
+    <div id="siteCard" class="site-card" style="display:none" aria-live="polite"></div>
+    <button type="button" class="hy-big hy-scan" id="bolScanBtn" onclick="hyGo('scan')">📷 Scan bill</button>
+    <button type="button" class="hy-stage" id="hyStageCustomer" onclick="hyGo('customer')"><i>1</i><span><b>At customer</b><small id="hyStageCustomerSub">Weight, tank levels, times</small></span></button>
+    <button type="button" class="hy-stage" id="hyStageEnd" onclick="hyGo('end')"><i>2</i><span><b>End of trip</b><small id="hyStageEndSub">Post-trip, what you're owed, Daniel's copy</small></span></button>
+    <button type="button" class="hy-stage" id="hyStagePocket" onclick="hyGo('pocket')"><i>$</i><span><b>Out of pocket</b><small id="hyStagePocketSub">Gas, reefer fuel, lights</small></span></button>
+    <button type="button" class="hy-save" onclick="saveRecord()">💾 Save trip</button>
+    <div class="hy-more">
+      <button type="button" onclick="hyGo('inspect')">🚛 Inspections</button>
+      <button type="button" onclick="hyGo('papers')">📄 Paperwork &amp; SDS</button>
+      <button type="button" onclick="openRoadsideEmergencies()">🚨 Roadside</button>
+      <button type="button" onclick="hyGo('pay')">📊 Pay</button>
+    </div>
+  </section>
+
+  <!-- SCAN: first scan, fills in the trip -->
+  <section class="screen" data-s="scan">
+    <h2>Scan bill</h2>
+    <p class="hy-hint">When you first get the bill. It fills in the trip.</p>
+    <button type="button" class="hy-big" onclick="openBolScanner()">📷 Take picture</button>
+    <button type="button" class="hy-ghost" onclick="hyGallery()">🖼️ Pick from gallery</button>
+    <button type="button" class="hy-ghost" onclick="pasteDispatchText()">📋 Paste dispatch</button>
+    <p class="hy-hint">You check what it read before anything is filled in.</p>
+  </section>
+
+  <!-- SIGNED BILL: second scan, goes to Daniel -->
+  <section class="screen" data-s="signed">
+    <h2>Signed bill</h2>
+    <p class="hy-hint">After the customer signs, take every page. They go to Daniel with everything else from End of trip.</p>
+    <p class="hy-num" id="hySignedFor"></p>
+    <button type="button" class="hy-big" onclick="hyAddBill()">📷 Take a picture of a page</button>
+    <button type="button" class="hy-ghost" onclick="hyPickBills()">🖼️ Pick from gallery</button>
+    <input type="file" id="hyBillCam" accept="image/*" capture="environment" hidden>
+    <input type="file" id="hyBillPick" accept="image/*" multiple hidden>
+    <div id="hyBillPages"></div>
+    <button type="button" class="hy-save" onclick="hyGo('end')">Go to End of trip</button>
+    <div id="hyBillsOther"></div>
+    <details class="hy-details"><summary>Signed bills already sent</summary><div id="hyBillsSent"></div></details>
+  </section>
+
+  <!-- AT CUSTOMER -->
+  <section class="screen" data-s="customer">
+    <h2>At customer</h2>
+    <p class="hy-hint" id="hyCustLine"></p>
+    <div class="hy-tabs" role="tablist">
+      <button type="button" data-tab="arrive" onclick="hyTab('arrive')">Arrive</button>
+      <button type="button" data-tab="pump" onclick="hyTab('pump')">Pumping</button>
+      <button type="button" data-tab="leave" onclick="hyTab('leave')">Leave</button>
+    </div>
+    <div class="hy-pane" data-pane="arrive">
+      <div class="fld"><label>Arrival at customer</label><div class="datetime-row"><input type="date" class="date-input" id="arrivalDate"><input type="time" class="time-input" id="arrivalTime"><button type="button" class="now-btn" onclick="hyNow('arrivalDate','arrivalTime')">🕒 Now</button></div></div>
+      <div class="fld"><label for="tw">Tanker weight (pounds)</label><input type="number" id="tw" placeholder="0" oninput="calcAndUpdate()"></div>
+      <div class="fld"><label for="atl">Customer tank level at arrival (gallons)</label><input type="number" id="atl" placeholder="0" oninput="calcAndUpdate()"></div>
+      <div class="fld"><label for="thl">Customer high limit (gallons)</label><input type="number" id="thl" placeholder="5400" oninput="updateWarning()" onchange="ndKeepLimit()"></div>
+    </div>
+    <div class="tankwarn-box" id="tankWarnBox">
+      <div id="tankStatusTxt" style="text-align:center;font-weight:700;margin-bottom:10px">ENTER WEIGHT ABOVE</div>
+      <div id="ttval" class="hy-ttval">— GAL TOTAL</div>
+    </div>
+    <div class="hy-pane" data-pane="pump">
+      <div class="fld"><label for="liveGauge">Customer gauge, live (gallons)</label><input type="number" id="liveGauge" placeholder="Updates as you pump" oninput="updateRemaining()"></div>
+      <div class="remaining-box" id="remainingBox">
+        <div class="remaining-label">⛽ Gallons remaining in tanker</div>
+        <div class="remaining-value" id="remainingValue">—</div>
+        <div class="remaining-sub" id="remainingSub">Enter tanker weight, arrival level, and live gauge</div>
+      </div>
+    </div>
+    <div class="hy-pane" data-pane="leave">
+      <div class="fld"><label for="departureLoad">Customer tank level at departure (gallons)</label><input type="number" id="departureLoad" placeholder="Final gauge reading"></div>
+      <div class="fld"><label>Departure from customer</label><div class="datetime-row"><input type="date" class="date-input" id="departureDate"><input type="time" class="time-input" id="departureTime"><button type="button" class="now-btn" onclick="hyNow('departureDate','departureTime')">🕒 Now</button></div></div>
+      <div class="fld"><label>Detention time</label>
+        <div id="detentionBox" class="hy-card">
+          <div id="detentionText" style="font-size:17px;font-weight:600">Enter arrival &amp; departure times</div>
+          <div id="detentionAmount" style="font-size:22px;font-weight:700;color:#1E7B34;margin-top:4px;">$0.00 (Free)</div>
+        </div>
+      </div>
+      <button type="button" class="hy-stage hy-signed" onclick="hyGo('signed')"><i>✍</i><span><b>Signed bill</b><small>Scan it and send it to Daniel</small></span></button>
+    </div>
+    <button type="button" class="hy-big" id="hyCustNext" onclick="hyCustomerNext()">Start pumping</button>
+    <a href="site-observation.html" class="hy-ghost">📋 Site observation checklist</a>
+  </section>
+
+  <!-- END OF TRIP -->
+  <section class="screen" data-s="end">
+    <h2>End of trip</h2>
+    <button type="button" class="hy-stage hy-signed" onclick="hyGo('signed')"><i>✍</i><span><b>Signed bill</b><small>Scan it and send it to Daniel</small></span></button>
+    <a href="inspection.html?type=post" class="hy-stage" id="hyStagePost"><i>!</i><span><b>Post-trip inspection</b><small id="hyStagePostSub">Tap to do it</small></span></a>
+    <div class="fld"><label>Odometer</label>
+      <div class="datetime-row" style="grid-template-columns:1fr 1fr;">
+        <div><label for="odoIn">In</label><input type="number" id="odoIn" step="0.1" inputmode="decimal" placeholder="Start miles" oninput="updateOdometerMiles()"></div>
+        <div><label for="odoOut">Out</label><input type="number" id="odoOut" step="0.1" inputmode="decimal" placeholder="End miles" oninput="updateOdometerMiles()"></div>
+      </div>
+      <div id="odoMilesBox" class="hy-card hy-split">
+        <div><small>MILES (OUT − IN)</small><div id="odoMilesDisp" class="hy-num">—</div></div>
+        <div style="text-align:right"><small>PAY PER MILE</small><div id="odoCpmDisp" class="hy-num">—</div></div>
+      </div>
+    </div>
+    <div class="fld"><label for="bpay">Base pay for this load ($)</label><input type="number" id="bpay" step="0.01" placeholder="0.00"></div>
+    <h3>Owed to you</h3>
+    <div class="hy-card" id="hyOwed"></div>
+    <button type="button" class="hy-ghost" onclick="hyGo('pocket')">+ Add an expense</button>
+    <div class="fld"><label for="nts">Trip note</label><textarea id="nts" rows="4" placeholder="Per-trip note"></textarea></div>
+    <button type="button" class="hy-save" onclick="saveRecord()">💾 Save trip</button>
+    <button type="button" class="hy-big" onclick="hyGo('send')">Send to Daniel</button>
+  </section>
+
+  <!-- SEND TO DANIEL: the only email to Daniel -->
+  <section class="screen" data-s="send">
+    <h2>Send to Daniel</h2>
+    <p class="hy-hint">Tap a red line to fix it.</p>
+    <div id="hyCheck"></div>
+    <p class="hy-hint" id="hySentLine"></p>
+    <button type="button" class="hy-big" id="hySendBtn" onclick="hySendDaniel()" disabled>✓ Send to Daniel</button>
+    <p class="hy-hint" id="hySendInfo"></p>
+    <button type="button" class="hy-ghost" onclick="hyGo('end')">Go back</button>
+  </section>
+
+  <!-- OUT OF POCKET -->
+  <section class="screen" data-s="pocket">
+    <h2>Out of pocket</h2>
+    <div class="hy-chips" id="hyWhat"></div>
+    <div class="fld"><label for="hyAmt">Amount ($)</label><input type="number" id="hyAmt" step="0.01" inputmode="decimal" placeholder="0.00"></div>
+    <div id="hyFuelBits">
+      <div class="fld"><label for="hyStation">Station name</label><input type="text" id="hyStation"></div>
+      <div class="fld"><label for="hyGallons">Gallons pumped (optional)</label><input type="number" id="hyGallons" step="0.001" inputmode="decimal"></div>
+    </div>
+    <div class="fld"><label for="hyExpNote">Note</label><input type="text" id="hyExpNote"></div>
+    <img id="hyRcptPreview" class="hy-thumb" alt="Receipt for this expense" hidden>
+    <button type="button" class="hy-ghost" id="hyRcptBtn" onclick="hyPickReceipt()">📷 Scan the receipt</button>
+    <input type="file" id="hyRcptInput" accept="image/*" capture="environment" hidden>
+    <button type="button" class="hy-big" onclick="hyAddExpense()">+ Add this expense</button>
+    <h3>On this trip</h3>
+    <div id="reimbContainer"></div>
+    <button type="button" class="hy-link" onclick="addReimbRow()">+ Add a blank line instead</button>
+    <div class="reimb-total" id="reimbTotal">Total Reimbursement: $0.00</div>
+    <button type="button" class="hy-big" onclick="hySaveExpenses()">Save expenses</button>
+    <p class="hy-hint">These go to Daniel with everything else from End of trip.</p>
+    <details class="hy-details">
+      <summary>⛽ Diesel fill-ups this trip</summary>
+      <p class="hy-hint">Every diesel stop on this trip. It goes to Earnings &amp; Expenses.</p>
+      <div id="fuelContainer"></div>
+      <div class="hy-inline">
+        <button type="button" class="hy-ghost" onclick="addFuelEntry()">+ Add fuel entry</button>
+        <button type="button" class="hy-ghost" onclick="scanFuelReceipt()">📷 Scan receipt</button>
+      </div>
+      <input type="file" id="fuelReceiptInput" accept="image/*" capture="environment" style="display:none" onchange="processFuelReceiptImage(this)">
+      <div id="fuelScanStatus" style="display:none;margin-top:8px;padding:10px;border:1px solid #F2C796;border-radius:8px;font-size:13px;text-align:center;"></div>
+      <div class="fuel-grand-total" id="fuelGrandTotal">Total Fuel: $0.00</div>
+    </details>
+  </section>
+
+  <!-- INSPECTIONS -->
+  <section class="screen" data-s="inspect">
+    <h2>Inspections</h2>
+    <a href="inspection.html" class="hy-stage"><i>🚛</i><span><b>Trailer</b><small>Pre-trip and post-trip</small></span></a>
+    <a href="intermodal.html" class="hy-stage"><i>📦</i><span><b>Intermodal</b><small>Chassis and container</small></span></a>
+    <a href="site-observation.html" class="hy-stage"><i>📋</i><span><b>Site observation</b><small>Off-loading checklist and photos</small></span></a>
+  </section>
+
+  <!-- PAPERWORK AND SDS -->
+  <section class="screen" data-s="papers">
+    <h2>Paperwork</h2>
+    <a class="hy-big hy-red" href="tel:+18004249300">📞 Call CHEMTREC 1-800-424-9300</a>
+    <h3>Safety data sheets</h3>
+    <div class="sds-grid" id="sdsGrid">
+      <div class="sds-card" onclick="window.open('sds.html?chem=superd','_blank')"><h4>🔴 Super D 500 / Persynt 500</h4><p><strong>50% hydrogen peroxide</strong></p><p class="hazard">Strong oxidizer • Corrosive</p></div>
+      <div class="sds-card" onclick="window.open('sds.html?chem=vigorox','_blank')"><h4>🟠 Vigorox WWT II</h4><p><strong>PAA 15% + H₂O₂ 24%</strong></p><p class="hazard">Corrosive • Combustible</p></div>
+      <div class="sds-card" onclick="window.open('sds.html?chem=spectrum','_blank')"><h4>🟡 Spectrum 22</h4><p><strong>PAA 20-23% + H₂O₂ 8.5-10.5%</strong></p><p class="hazard">Corrosive • Oxidizer</p></div>
+      <div class="sds-card" onclick="window.open('sds.html?chem=placards','_blank')"><h4>🚛 DOT placards &amp; ERG</h4><p><strong>5.1 or 5.2, and 8 Corrosive</strong></p><p class="hazard">ERG guide details</p></div>
+    </div>
+    <button type="button" class="hy-ghost" onclick="openSettings();switchSettingsTab(3)">+ Add a chemical</button>
+    <h3>Account number</h3>
+    <div class="hy-card"><b class="hy-num" id="hyAccount">—</b></div>
+    <h3>Titles and VINs</h3>
+    <button type="button" class="hy-ghost" onclick="openRoadsideEmergencies()">Trailers, cab cards, truck papers</button>
+  </section>
+
+  <!-- PAY -->
+  <section class="screen" data-s="pay">
+    <h2>Pay</h2>
+    <button type="button" class="hy-big" onclick="openPayAnalyzer()">📊 Pay analyzer</button>
+    <a href="earnings.html" class="hy-big">💰 Earnings &amp; expenses</a>
+    <button type="button" class="hy-ghost" onclick="ndOpenPayPercent()">💵 My pay percent</button>
+    <button type="button" class="hy-ghost" onclick="openBuys()">🧾 Paid it myself list</button>
+  </section>
+
+  <!-- FIRST RESPONDER -->
+  <section class="screen" data-s="responder"><div id="hyResponder"></div></section>
+
+  <!-- INSTALL -->
+  <section class="screen" data-s="install"><div id="hyInstall"></div></section>
+
+  <!-- SETUP LINK -->
+  <section class="screen" data-s="setup">
+    <h2>Setup link</h2>
+    <h3>Got a link? Paste it here</h3>
+    <div class="fld"><label for="hyPaste">Setup link</label><textarea id="hyPaste" rows="3" placeholder="Paste the link you were texted"></textarea></div>
+    <button type="button" class="hy-big" onclick="hyPasteSetup()">Save these settings</button>
+    <h3>Private details on this phone</h3>
+    <p class="hy-hint">These stay on this phone. They're never on the public page. A setup link carries them to another driver.</p>
+    <div class="hy-warn" id="hyCopyNote" hidden></div>
+    <div id="hySetupForm"></div>
+    <button type="button" class="hy-save" onclick="hySaveSetupForm(true)">Save on this phone</button>
+    <label class="hy-check"><input type="checkbox" id="hyIncludeKey"> Also put my bill-scan (Gemini) key in the link. Only for your own phones.</label>
+    <button type="button" class="hy-big" onclick="hyMakeLink()">Make a setup link</button>
+    <div id="hyLinkOut"></div>
+  </section>
+</main>
+<div class="overlay" id="menuOverlay">
+  <div class="menu">
+    <div class="menu-head">Menu</div>
+    <div class="menu-item" onclick="saveRecord()">💾 Save trip</div>
+    <div class="menu-item" onclick="viewSavedRecords()">📋 Saved trips</div>
+    <div class="menu-item" onclick="hyPrint()">🖨️ Print / Save as PDF</div>
+    <div class="menu-item" onclick="openBuys()">🧾 Paid it myself</div>
+    <div class="menu-item" onclick="openPayAnalyzer()">📊 Pay analyzer</div>
+    <a href="earnings.html" class="menu-item">💰 Earnings &amp; expenses</a>
+    <a href="inspection.html" class="menu-item">🚛 Trailer inspection</a>
+    <a href="site-observation.html" class="menu-item">📋 Site observation checklist</a>
+    <div class="menu-item" onclick="openRoadsideEmergencies()">🚨 Roadside emergencies</div>
+    <div class="menu-item" onclick="hyMenuGo('responder')">⛑️ First responder page</div>
+    <div class="menu-item" onclick="openSettings()">⚙️ Settings</div>
+    <div class="menu-item" onclick="hyMenuGo('setup')">🔐 Setup link</div>
+    <div class="menu-item" onclick="toggleMenu();ndOpenPayPercent()">💵 My pay percent</div>
+    <div class="menu-head">Install Haul Yeah</div>
+    <div class="menu-item" onclick="hyInstall('iPhone')">📲 Install on iPhone</div>
+    <div class="menu-item" onclick="hyInstall('Android')">📲 Install on Android</div>
+    <div class="menu-item" onclick="hyInstall('Windows')">💻 Install on Windows</div>
+    <div class="menu-head">Backup and app</div>
+    <div class="menu-item" onclick="hyBringOver(true)">📥 Get trips from the old app</div>
+    <div class="menu-item" id="nickeyExportMenuItem" onclick="exportNickeyBackup()">📦 Export backup</div>
+    <div class="menu-item" id="nickeyImportMenuItem" onclick="importNickeyBackup()">📥 Import backup</div>
+    <div class="menu-item" id="nickeyRestoreMenuItem" onclick="restoreNickeyDriveBackup()">☁️ Restore from Drive backup</div>
+    <div class="menu-item" onclick="ndCheckForUpdate()">🔄 Check for update</div>
+    <div class="menu-item" onclick="changeDriverName()">👤 Change driver name</div>
+    <div class="menu-item menu-danger" onclick="clearForm()">🗑️ Clear form / new trip</div>
+  </div>
+</div>
+
+<!-- PAY PERCENT MODAL -->
+<div class="emerg-overlay" id="payPctOverlay">
+  <div class="emerg-modal" style="border-color:#FF8200;max-width:520px;">
+    <div class="emerg-header" style="background:#B35A00;">
+      <div class="emerg-title">💵 MY PAY PERCENT</div>
+      <div class="emerg-close" onclick="ndClosePayPercent()">✕</div>
+    </div>
+    <div style="padding:20px 18px;">
+      <div class="fld"><label for="payPctInput">What percent of the load do you get?</label><input type="number" id="payPctInput" min="1" max="100" step="0.5" inputmode="decimal" style="font-size:28px"></div>
+      <div style="font-size:14px;color:#6B625A;margin-bottom:14px;">Your pay is figured from this. It stays on this phone, and you can change it in the menu.</div>
+      <button type="button" class="site-toggle" style="margin:0" onclick="ndSavePayPercent()">SAVE</button>
+    </div>
+  </div>
+</div>
+
+<!-- PAY ANALYZER MODAL -->
+<div class="emerg-overlay" id="payAnalyzerOverlay">
+  <div class="emerg-modal" style="border-color:#1E7B34;max-width:520px;">
+    <div class="emerg-header" style="background:#B35A00;">
+      <div class="emerg-title">📊 PAY ANALYZER</div>
+      <div class="emerg-close" onclick="closePayAnalyzer()">✕</div>
+    </div>
+    <div style="padding:20px 18px 10px;">
+      <div style="margin-bottom:18px;">
+        <div style="font-size:13px;color:#6B625A;letter-spacing:1px;margin-bottom:4px;">CURRENT BASE PAY</div>
+        <div id="paBasePay" style="font-family:'Barlow Condensed',sans-serif;font-size:42px;font-weight:800;color:#B35A00;">$0.00</div>
+      </div>
+
+      <div class="fld">
+        <label>Customer (optional)</label>
+        <select id="paCustomer" class="customer-select" onchange="updatePayAnalyzer()"></select>
+      </div>
+
+      <div class="fld" style="margin-top:16px;">
+        <label>Total Miles Driven</label>
+        <input type="number" id="paMiles" step="0.1" placeholder="Enter total miles" style="font-size:24px;text-align:center;" oninput="updatePayAnalyzer()">
+      </div>
+
+
+      <div class="pay-result-box">
+        <div class="pay-result-value" id="paCentsPerMile">—</div>
+        <div class="pay-result-label">DOLLARS PER MILE</div>
+      </div>
+
+      <div style="font-size:13px;color:#6B625A;text-align:center;margin-top:8px;">
+        Calculation: Base Pay ÷ Miles<span id="paMilesHint"></span>
+      </div>
+    </div>
+    <button class="back-btn" onclick="closePayAnalyzer()">✕ Close</button>
+  </div>
+</div>
+
+<div class="emerg-overlay" id="savedRecordsOverlay">
+  <div class="emerg-modal" style="border-color:#FF8200;max-width:560px;">
+    <div class="emerg-header" style="background:#B35A00;"><div class="emerg-title">📋 SAVED RECORDS</div><div class="emerg-close" onclick="closeSavedRecords()">✕</div></div>
+    <div id="savedRecordsBody" style="padding:14px 18px;"></div>
+    <button class="back-btn" onclick="closeSavedRecords()">✕ Close</button>
+  </div>
+</div>
+
+<div class="emerg-overlay" id="bolScanOverlay">
+  <div class="emerg-modal" style="border-color:#1E7B34;max-width:540px;">
+    <div class="emerg-header" style="background:#E6F4E9;">
+      <div class="emerg-title">📷 SCAN BOL</div>
+      <div class="emerg-close" onclick="closeBolScanner()">✕</div>
+    </div>
+    <div style="padding:16px 18px;">
+      <div id="bolCamStatus" style="display:none;margin-bottom:10px;padding:10px;background:#fff;border:1px solid #F2C796;border-radius:8px;font-size:13px;color:#6B625A;line-height:1.4;"></div>
+      <div class="bol-cam-stage" id="bolCamStage">
+        <video id="bolCamVideo" class="bol-cam-video" autoplay playsinline muted></video>
+        <img id="bolCamPreview" class="bol-cam-preview" alt="BOL preview" style="display:none">
+      </div>
+      <div class="bol-zoom-row" id="bolCamZoomRow">
+        <button type="button" class="bol-zoom-btn" onclick="bolZoomOut()" aria-label="Zoom out">−</button>
+        <div id="bolCamZoomLabel" style="min-width:7em;text-align:center;font-size:13px;color:#24201C;">Zoom 1.0×</div>
+        <button type="button" class="bol-zoom-btn" onclick="bolZoomIn()" aria-label="Zoom in">+</button>
+      </div>
+      <div class="bol-cam-actions" id="bolCamLiveActions">
+        <button type="button" id="bolCaptureBtn" onclick="captureBolFrame()" style="background:#1E7B34;color:#fff;">Capture</button>
+        <button type="button" onclick="pickBolGallery()" style="background:#FFF3E6;color:#B35A00;border:1px solid #FF8200;">Gallery</button>
+        <button type="button" onclick="closeBolScanner()" style="background:#FDE7E5;color:#B3261E;">Cancel</button>
+      </div>
+      <div class="bol-cam-actions" id="bolCamShotActions" style="display:none;">
+        <button type="button" onclick="retakeBolPhoto()" style="background:#FFF3E6;color:#B35A00;border:1px solid #FF8200;">Retake</button>
+        <button type="button" id="bolReadBtn" onclick="readBolPhoto()" style="background:#B35A00;color:#fff;border:1px solid #FF8200;">Read BOL</button>
+        <button type="button" onclick="closeBolScanner()" style="background:#FDE7E5;color:#B3261E;">Cancel</button>
+      </div>
+      <input type="file" id="bolGalleryInput" accept="image/*" style="display:none">
+    </div>
+  </div>
+</div>
+<div class="emerg-overlay" id="bolReviewOverlay">
+  <div class="emerg-modal" style="border-color:#FF8200;max-width:540px;">
+    <div class="emerg-header" style="background:#B35A00;">
+      <div class="emerg-title">📷 REVIEW BOL</div>
+      <div class="emerg-close" onclick="closeBolReview()">✕</div>
+    </div>
+    <div id="bolReviewBody" style="padding:16px 18px 8px;"></div>
+    <div style="padding:0 18px 8px;display:flex;flex-wrap:wrap;gap:8px;">
+      <button type="button" onclick="applyBolToForm()" style="flex:1;min-width:40%;padding:14px;background:#B35A00;color:#fff;border:1px solid #FF8200;border-radius:8px;font-size:16px;font-weight:700;">✓ Apply</button>
+      <button type="button" onclick="retakeBolFromReview()" style="flex:1;min-width:30%;padding:14px;background:#FFF3E6;color:#B35A00;border:1px solid #F2C796;border-radius:8px;font-size:16px;font-weight:700;">Retake</button>
+    </div>
+    <button class="back-btn" onclick="closeBolReview()">✕ Cancel</button>
+  </div>
+</div>
+<div class="emerg-overlay" id="pasteDispatchOverlay">
+  <div class="emerg-modal" style="border-color:#1E7B34;max-width:540px;">
+    <div class="emerg-header" style="background:#E6F4E9;border-color:#1E7B34;">
+      <div class="emerg-title">📋 PASTE DISPATCH</div>
+      <div class="emerg-close" onclick="closePasteDispatch()">✕</div>
+    </div>
+    <div style="padding:16px 18px;">
+      <div style="font-size:13px;color:#6B625A;margin-bottom:10px;">Paste your dispatch text — AI extracts pickup #, date, customer, and pay automatically.</div>
+      <textarea id="pasteDispatchTextarea" style="width:100%;min-height:160px;background:#fff;border:1px solid #F2C796;border-radius:8px;color:#24201C;padding:12px;font-size:14px;resize:vertical;box-sizing:border-box;font-family:monospace;" placeholder="Paste dispatch text here..."></textarea>
+      <button id="parseDispatchBtn" onclick="parseDispatchWithAI()" style="width:100%;padding:14px;background:#1E7B34;color:#fff;border:none;border-radius:8px;font-size:16px;font-weight:700;cursor:pointer;margin-top:10px;letter-spacing:1px;">🤖 PARSE WITH AI</button>
+      <div id="pasteDispatchResult" style="margin-top:14px;"></div>
+    </div>
+  </div>
+</div>
+<div class="emerg-overlay" id="buysOverlay">
+  <div class="emerg-modal" style="border-color:#FF8200;max-width:520px;">
+    <div class="emerg-header" style="background:#B35A00;"><div class="emerg-title">🧾 PAID IT MYSELF</div><div class="emerg-close" onclick="closeBuys()">✕</div></div>
+    <div style="padding:14px;">
+      <input type="date" id="buyDate" style="width:100%;box-sizing:border-box;padding:14px;margin-bottom:10px;background:#fff;color:#24201C;border:1px solid #F2C796;border-radius:8px;font-size:18px;">
+      <select id="buyWhat" style="width:100%;box-sizing:border-box;padding:14px;margin-bottom:10px;background:#fff;color:#24201C;border:1px solid #F2C796;border-radius:8px;font-size:18px;"><option>Reefer fuel</option><option>Gas</option><option>Light</option><option>Parts or straps</option><option>Wash</option><option>Motel</option><option>Other</option></select>
+      <input type="number" inputmode="decimal" step="0.01" id="buyAmount" placeholder="Amount" style="width:100%;box-sizing:border-box;padding:14px;margin-bottom:10px;background:#fff;color:#24201C;border:1px solid #F2C796;border-radius:8px;font-size:18px;">
+      <input type="text" id="buyNote" placeholder="Pickup # or note" style="width:100%;box-sizing:border-box;padding:14px;margin-bottom:10px;background:#fff;color:#24201C;border:1px solid #F2C796;border-radius:8px;font-size:18px;">
+      <button onclick="addBuy()" style="width:100%;padding:16px;background:#FFF3E6;color:#B35A00;border:1px solid #FF8200;border-radius:8px;font-size:18px;font-weight:700;">Save</button>
+      <div id="buyList" style="margin-top:12px;max-height:260px;overflow-y:auto;color:#24201C;"></div>
+    </div>
+  </div>
+</div>
+<div class="emerg-overlay" id="settingsOverlay">
+  <div class="emerg-modal" style="border-color:#FF8200;max-width:520px;">
+    <div class="emerg-header" style="background:#B35A00;"><div class="emerg-title">⚙️ SETTINGS</div><div class="emerg-close" onclick="closeSettings()">✕</div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;margin:14px 14px 0;gap:4px;padding-bottom:4px;border-bottom:1px solid #F2C796;">
+      <button onclick="switchSettingsTab(0)" id="tab0" style="padding:10px;font-size:13px;background:#B35A00;color:#fff;border:none;border-radius:6px;font-weight:700;">Customers</button>
+      <button onclick="switchSettingsTab(1)" id="tab1" style="padding:10px;font-size:13px;background:#FFF3E6;color:#24201C;border:none;border-radius:6px;font-weight:700;">Trailers</button>
+      <button onclick="switchSettingsTab(2)" id="tab2" style="padding:10px;font-size:13px;background:#FFF3E6;color:#24201C;border:none;border-radius:6px;font-weight:700;">Contacts</button>
+      <button onclick="switchSettingsTab(3)" id="tab3" style="padding:10px;font-size:13px;background:#FFF3E6;color:#24201C;border:none;border-radius:6px;font-weight:700;">Chemicals</button>
+      <button onclick="switchSettingsTab(4)" id="tab4" style="padding:10px;font-size:13px;background:#FFF3E6;color:#24201C;border:none;border-radius:6px;font-weight:700;">Bot</button>
+      <button onclick="switchSettingsTab(5)" id="tab5" hidden style="display:none;padding:10px;font-size:13px;background:#FFF3E6;color:#24201C;border:none;border-radius:6px;font-weight:700;">Rosa</button>
+    </div>
+    <div id="settingsCustomers" style="padding:14px 14px 0;"><div id="customerList" style="max-height:300px;overflow-y:auto;"></div><button onclick="addNewCustomer()" style="width:100%;margin-top:14px;padding:14px;background:#FFF3E6;color:#B35A00;border:1px solid #FF8200;border-radius:8px;font-weight:700;">+ Add New Customer</button><button onclick="ndUpdateRates()" style="width:100%;margin-top:10px;padding:14px;background:#E6F4E9;color:#1E7B34;border:1px solid #1E7B34;border-radius:8px;font-weight:700;">⬇ Update pay rates from Drive</button></div>
+    <div id="settingsTrailers" style="display:none;padding:14px 14px 0;"><div id="trailerList" style="max-height:300px;overflow-y:auto;"></div><button onclick="addNewTrailer()" style="width:100%;margin-top:14px;padding:14px;background:#FFF3E6;color:#B35A00;border:1px solid #FF8200;border-radius:8px;font-weight:700;">+ Add New Trailer</button></div>
+    <div id="settingsContacts" style="display:none;padding:14px 14px 0;">
+      <div style="font-size:12px;color:#6B625A;margin-bottom:10px;line-height:1.4;">Email addresses used by the app. Edit any entry to update where reports are sent.</div>
+      <div id="contactList" style="max-height:270px;overflow-y:auto;"></div>
+      <button onclick="addNewContact()" style="width:100%;margin-top:14px;padding:14px;background:#FFF3E6;color:#B35A00;border:1px solid #FF8200;border-radius:8px;font-weight:700;">+ Add Contact</button>
+    </div>
+    <div id="settingsChemicals" style="display:none;padding:14px 14px 0;">
+      <div style="font-size:12px;color:#6B625A;margin-bottom:10px;line-height:1.4;">Custom SDS reference cards. Added chemicals appear on the main screen alongside built-in sheets.</div>
+      <div id="chemicalList" style="max-height:270px;overflow-y:auto;"></div>
+      <button onclick="addNewChemical()" style="width:100%;margin-top:14px;padding:14px;background:#FDE7E5;color:#B3261E;border:1px solid #cc0000;border-radius:8px;font-weight:700;">+ Add Chemical</button>
+    </div>
+    <div id="settingsBot" style="display:none;padding:14px 14px 0;">
+      <div style="background:#E6F4E9;border:1px solid #1E7B34;border-radius:8px;padding:12px;margin-bottom:14px;">
+        <div style="font-size:13px;color:#B35A00;font-weight:700;margin-bottom:6px;">Google Drive inbox (preferred)</div>
+        <div style="font-size:12px;color:#6B625A;line-height:1.4;margin-bottom:10px;">Grok writes <strong style="color:#24201C;">nickey-bot-inbox.json</strong> in your Nickey Dispatch Data folder. Uses Cloud Sync — no extra sign-in, never overwrites the main sync file.</div>
+        <button type="button" onclick="window.NickeyBotDrive&&NickeyBotDrive.pullNow()" style="width:100%;padding:14px;background:#E6F4E9;color:#1E7B34;border:1px solid #1E7B34;border-radius:8px;font-weight:700;">⬇ Pull bot trips</button>
+        <div id="driveInboxStatus" style="font-size:12px;color:#6B625A;margin-top:10px;line-height:1.4;"></div>
+      </div>
+      <div style="font-size:12px;color:#6B625A;margin-bottom:12px;line-height:1.4;">Optional Cloudflare Worker inbox — Grok can also post trips to the Worker. URL and key stay on this device (not Drive-synced).</div>
+      <div class="fld"><label>Bot API URL</label><input type="url" id="botApiUrl" placeholder="https://nickey-bot-api.example.workers.dev" autocomplete="off"></div>
+      <div class="fld"><label>API Key</label><input type="password" id="botApiKey" placeholder="BOT_API_KEY" autocomplete="off"></div>
+      <button type="button" onclick="window.NickeyBot&&NickeyBot.saveSettingsFromForm()" style="width:100%;padding:14px;background:#FFF3E6;color:#B35A00;border:1px solid #FF8200;border-radius:8px;font-weight:700;">Save Bot Settings</button>
+      <button type="button" onclick="window.NickeyBot&&NickeyBot.pullNow()" style="width:100%;margin-top:10px;padding:14px;background:#E6F4E9;color:#1E7B34;border:1px solid #1E7B34;border-radius:8px;font-weight:700;">Pull Worker trips now</button>
+      <div id="botStatus" style="font-size:12px;color:#6B625A;margin-top:12px;line-height:1.4;"></div>
+    </div>
+    <div id="settingsRosa" style="display:none;padding:14px 14px 0;">
+      <div style="font-size:12px;color:#6B625A;margin-bottom:12px;line-height:1.4;">Paste the Firebase <strong style="color:#24201C;">web config</strong> Rosa’s Ledger uses, then sign in with the shared email/password. This does <strong style="color:#24201C;">not</strong> use Google sign-in (that would re-prompt on top of Cloud Sync). Config stays on this phone — not Drive-synced. See docs/rosa-push.md.</div>
+      <div class="fld"><label>Firebase config</label><textarea id="rosaFirebaseConfig" rows="7" placeholder='{ "apiKey": "YOUR_API_KEY", "authDomain": "YOUR_PROJECT.firebaseapp.com", "projectId": "YOUR_PROJECT_ID", "storageBucket": "YOUR_PROJECT.appspot.com", "messagingSenderId": "YOUR_SENDER_ID", "appId": "YOUR_APP_ID" }' style="width:100%;padding:10px;font-size:13px;font-family:monospace;background:#FFF8F0;color:#24201C;border:1.8px solid #F2C796;border-radius:8px;"></textarea></div>
+      <button type="button" onclick="saveRosaConfigFromForm()" style="width:100%;padding:14px;background:#FFF3E6;color:#B35A00;border:1px solid #FF8200;border-radius:8px;font-weight:700;">Save config</button>
+      <div class="fld" style="margin-top:16px;"><label>Email</label><input type="email" id="rosaAuthEmail" placeholder="frank@example.com" autocomplete="username"></div>
+      <div class="fld"><label>Password</label><input type="password" id="rosaAuthPassword" placeholder="Shared password" autocomplete="current-password"></div>
+      <button type="button" onclick="signInRosaFromForm()" style="width:100%;padding:14px;background:#E6F4E9;color:#1E7B34;border:1px solid #1E7B34;border-radius:8px;font-weight:700;">Sign in (email / password)</button>
+      <button type="button" onclick="signOutRosa()" style="width:100%;margin-top:10px;padding:12px;background:#FFF3E6;color:#24201C;border:none;border-radius:8px;font-weight:700;">Sign out</button>
+      <div id="rosaStatus" style="font-size:12px;color:#6B625A;margin-top:12px;line-height:1.4;"></div>
+    </div>
+    <button class="back-btn" onclick="closeSettings()">← Back</button>
+  </div>
+</div>
+<div class="emerg-overlay" id="emergencyOverlay">
+  <div class="emerg-modal">
+    <div class="emerg-header"><div class="emerg-title">🚨 ROADSIDE EMERGENCIES</div><div class="emerg-close" onclick="closeEmergency()">✕</div></div>
+    <div id="emergBody" style="padding:14px 18px;"></div>
+    <button class="back-btn" onclick="closeEmergency()">✕</button>
+  </div>
+</div>
+<script src="nickey-shared.js"></script>
+<script src="nickey-persist.js"></script>
+<script src="nickey-buys.js"></script>
+<script src="nickey-sites.js"></script>
+<script src="nickey-rosa-baseline.js"></script>
+<script src="ndsync.js" defer></script>
+<script src="nickey-dropbox.js" defer></script>
+<script src="nickey-bot-drive-inbox.js" defer></script>
+<script src="nickey-bot-client.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-app-compat.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-auth-compat.js" defer></script>
+<script src="https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore-compat.js" defer></script>
+<script src="nickey-rosa-push.js" defer></script>
+<script src="nickey-bol-scan.js" defer></script>
+<script src="haul-yeah.js"></script>
+<script>
+let currentDriver="",savedRecords=[],editingRecordIdx=-1;
+let customers = ndLoadCustomers();
+let allTrailers = ndLoadTrailers();
+
+const FORM_STORAGE_KEY = "nickeyDispatchFormState";
+
+function saveFormState() {
+  // Read existing state so inspections saved from inspection.html are preserved
+  let _existing = {};
+  try { const _raw = localStorage.getItem(FORM_STORAGE_KEY); if (_raw) _existing = JSON.parse(_raw); } catch(e){}
+
+  const state = {
+    td: document.getElementById("td").value,
+    pki: document.getElementById("pki").value,
+    customerSelect: document.getElementById("customerSelect").value,
+    bpay: document.getElementById("bpay").value,
+    thl: document.getElementById("thl").value,
+    tki: document.getElementById("tki").value,
+    arrivalDate: document.getElementById("arrivalDate").value,
+    arrivalTime: document.getElementById("arrivalTime").value,
+    departureDate: document.getElementById("departureDate").value,
+    departureTime: document.getElementById("departureTime").value,
+    tw: document.getElementById("tw").value,
+    atl: document.getElementById("atl").value,
+    liveGauge: document.getElementById("liveGauge").value,
+    departureLoad: document.getElementById("departureLoad").value,
+    nts: document.getElementById("nts").value,
+    odoIn: document.getElementById("odoIn") ? document.getElementById("odoIn").value : "",
+    odoOut: document.getElementById("odoOut") ? document.getElementById("odoOut").value : "",
+    reimbursements: [],
+    fuelEntries: [],
+    preInspection:  _existing.preInspection  || null,
+    postInspection: _existing.postInspection || null
+  };
+  document.querySelectorAll('#reimbContainer .reimb-row').forEach(row => {
+    const desc = row.querySelector('input[type="text"]')?.value || "";
+    const amt = row.querySelector('input[type="number"]')?.value || "";
+    if (desc || amt) state.reimbursements.push(row.dataset.rcpt ? { desc, amt, rcpt: row.dataset.rcpt } : { desc, amt });
+  });
+  document.querySelectorAll('.fuel-entry').forEach(entry => {
+    const station = entry.querySelector('.fuel-station-input')?.value || "";
+    const amount = entry.querySelector('.fuel-amount-input')?.value || "";
+    const gallons = entry.querySelector('.fuel-gallons-input')?.value || "";
+    if (station || amount || gallons) state.fuelEntries.push({ station, amount, gallons });
+  });
+  try {
+    localStorage.setItem(FORM_STORAGE_KEY, JSON.stringify(state));
+  } catch (e) {
+    if (window.NickeyPersist) NickeyPersist.reportWriteError(FORM_STORAGE_KEY, e);
+    else console.error('Form autosave failed', e);
+    return;
+  }
+  const pill = document.getElementById("autosavePill");
+  if (pill) { pill.classList.add("show"); setTimeout(() => pill.classList.remove("show"), 1200); }
+}
+
+function restoreFormState() {
+  const raw = localStorage.getItem(FORM_STORAGE_KEY);
+  if (!raw) return;
+  let state;
+  try { state = JSON.parse(raw); } catch(e) { return; }
+  const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val || ""; };
+  setVal("td", state.td);
+  setVal("pki", state.pki);
+  ndSelectValue("customerSelect", state.customerSelect);
+  setVal("bpay", state.bpay);
+  setVal("thl", state.thl);
+  ndSelectValue("tki", state.tki);
+  setVal("arrivalDate", state.arrivalDate);
+  setVal("arrivalTime", state.arrivalTime);
+  setVal("departureDate", state.departureDate);
+  setVal("departureTime", state.departureTime);
+  setVal("tw", state.tw);
+  setVal("atl", state.atl);
+  setVal("liveGauge", state.liveGauge);
+  setVal("departureLoad", state.departureLoad);
+  setVal("nts", state.nts);
+  setVal("odoIn", state.odoIn);
+  setVal("odoOut", state.odoOut);
+  upPk();
+  calcAndUpdate();
+  updateWarning();
+  updateRemaining();
+  calculateDetention();
+  const reimbCont = document.getElementById("reimbContainer");
+  reimbCont.innerHTML = "";
+  if (state.reimbursements && state.reimbursements.length > 0) {
+    state.reimbursements.forEach(r => {
+      addReimbRow();
+      const lastRow = reimbCont.lastElementChild;
+      const descInp = lastRow.querySelector('input[type="text"]');
+      const amtInp = lastRow.querySelector('input[type="number"]');
+      if (r.rcpt) lastRow.dataset.rcpt = r.rcpt;
+      if (descInp) descInp.value = r.desc || "";
+      if (amtInp) amtInp.value = r.amt || "";
+    });
+  }
+  updateReimbTotal();
+  const fuelCont = document.getElementById("fuelContainer");
+  fuelCont.innerHTML = "";
+  if (state.fuelEntries && state.fuelEntries.length > 0) {
+    state.fuelEntries.forEach(f => addFuelEntry(f));
+  } else { addFuelEntry(); }
+  updateFuelGrandTotal();
+  if (window.hyFreshDate) hyFreshDate();
+}
+
+function setupFormPersistence() {
+  const inputs = ["td","pki","customerSelect","bpay","thl","tki","arrivalDate","arrivalTime","departureDate","departureTime","tw","atl","liveGauge","departureLoad","nts","odoIn","odoOut"];
+  inputs.forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener("input", () => {
+        clearTimeout(window._saveTimeout);
+        window._saveTimeout = setTimeout(saveFormState, 300);
+        if (id === "bpay" || id === "odoIn" || id === "odoOut") updateOdometerMiles();
+        if (id === "bpay" || id === "customerSelect") refreshPayCompare();
+      });
+      if (el.tagName === "SELECT" || el.type === "date" || el.type === "time") {
+        el.addEventListener("change", saveFormState);
+      }
+    }
+  });
+  const reimbCont = document.getElementById("reimbContainer");
+  if (reimbCont) {
+    const obs = new MutationObserver(() => saveFormState());
+    obs.observe(reimbCont, { childList: true, subtree: true });
+  }
+  const fuelCont = document.getElementById("fuelContainer");
+  if (fuelCont) {
+    const obs = new MutationObserver(() => saveFormState());
+    obs.observe(fuelCont, { childList: true, subtree: true });
+  }
+  // Detention listeners
+  ["arrivalDate","arrivalTime","departureDate","departureTime"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) {
+      el.addEventListener("input", calculateDetention);
+      el.addEventListener("change", calculateDetention);
+    }
+  });
+  restoreFormState();
+  calculateDetention();
+  updateOdometerMiles();
+}
+
+function setupDriverName(){let s=localStorage.getItem("currentDriver");if(!s){s=prompt("Enter your full name:","");if(!s||!s.trim())s="Unknown Driver";s=s.trim();localStorage.setItem("currentDriver",s)}currentDriver=s;document.getElementById("driverBadge").textContent="👤 "+currentDriver}
+function trailerLabel(t){if(t==null)return '';if(typeof t==='string')return t;if(t&&typeof t==='object'&&t.name)return String(t.name);return String(t)}
+/* Shows a value even when it is not in the list, so an older trip never loses its
+   customer or trailer just because the list spells it differently. */
+function ndSelectValue(id, value){
+  const s = document.getElementById(id);
+  if (!s) return;
+  let v = value == null ? '' : String(value);
+  if (id === 'tki' && v) v = ndMatchTrailer(v, allTrailers) || v;
+  if (v && !Array.from(s.options).some(o => o.value === v)) {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = v;
+    s.appendChild(o);
+  }
+  s.value = v;
+  if (id === 'customerSelect' && window.ndShowSite) ndShowSite();
+}
+function populateCustomerDropdown(){const s=document.getElementById("customerSelect");if(!s)return;const prev=s.value;customers.sort((a,b)=>String(a.name).localeCompare(String(b.name),'en',{sensitivity:'base'}));s.innerHTML='<option value="">— Select Customer —</option>';customers.forEach(c=>{const o=document.createElement("option");o.value=c.name;o.textContent=c.name;s.appendChild(o)});if(prev)ndSelectValue('customerSelect',prev)}
+function populateTrailerDropdown(){
+  const s=document.getElementById("tki");if(!s)return;
+  const prev=s.value==='__add__'?'':s.value;
+  allTrailers=ndTidyTrailers(allTrailers);
+  s.innerHTML='<option value="">— Select Trailer —</option>';
+  let group=null,box=null;
+  allTrailers.forEach(name=>{
+    const g=ndTrailerGroup(name);
+    if(g!==group){group=g;box=document.createElement("optgroup");box.label=g==='ISO'?'ISO tanks':g;s.appendChild(box)}
+    const o=document.createElement("option");o.value=name;o.textContent=name;box.appendChild(o);
+  });
+  const add=document.createElement("option");add.value='__add__';add.textContent='+ Add a trailer number';s.appendChild(add);
+  if(prev)ndSelectValue('tki',prev);
+}
+/* Saves a trailer if it is new, then picks it. */
+function ndKeepTrailer(name){
+  if(!ndMatchTrailer(name,allTrailers)){
+    allTrailers.push(name);
+    if(ndSaveTrailers(allTrailers)===false)alert('Could not save trailer. Storage may be full.');
+    populateTrailerDropdown();
+  }
+  ndSelectValue('tki',name);
+}
+function ndTrailerChosen(s){
+  if(s.value==='__add__'){
+    const name=ndTrailerName(prompt("Enter trailer number:")||'');
+    if(name)ndKeepTrailer(name);else ndSelectValue('tki',s.dataset.prev||'');
+  }
+  s.dataset.prev=s.value;
+  calcAndUpdate();
+}
+/* A trailer read off a text or bill of lading: pick it, or offer to save it. */
+// A number with no type on it, from a scan: one tap on the kind saves it.
+function ndAskTrailerKind(number,done){
+  const bg=document.createElement('div');
+  bg.id='ndTrailerKind';
+  bg.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,0.9);z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;';
+  const box=document.createElement('div');
+  box.style.cssText='background:#fff;border:2px solid #FF8200;border-radius:14px;padding:20px;max-width:380px;width:100%;text-align:center;';
+  const title=document.createElement('div');
+  title.style.cssText='color:#B35A00;font-size:20px;font-weight:700;margin-bottom:14px;';
+  title.textContent='New trailer '+number+'. What kind is it?';
+  box.appendChild(title);
+  [['SD','SD (Super D)'],['ISO','ISO tank'],['DV','DV (dry van)'],['FB','FB (flatbed)'],['','Not a trailer, skip']].forEach(function(kind){
+    const b=document.createElement('button');
+    b.type='button';
+    b.dataset.kind=kind[0];
+    b.textContent=kind[1];
+    b.style.cssText='display:block;width:100%;padding:16px;margin-top:8px;border-radius:8px;font-size:18px;font-weight:700;border:1px solid #F2C796;background:'+(kind[0]?'#B35A00':'#fff')+';color:'+(kind[0]?'#fff':'#fff')+';';
+    b.addEventListener('click',function(){
+      bg.remove();
+      if(kind[0])ndKeepTrailer(kind[0]+' '+number);
+      done();
+    });
+    box.appendChild(b);
+  });
+  bg.appendChild(box);
+  document.body.appendChild(bg);
+}
+// done runs once the trailer is settled.
+function ndTrailerFromPaper(raw,done){
+  done=done||function(){};
+  let name=ndMatchTrailer(raw,allTrailers);
+  if(!name&&/^\s*#?\s*\d[\d-]*\s*$/.test(String(raw))){
+    ndAskTrailerKind(String(raw).replace(/[#\s]/g,''),done);
+    return;
+  }
+  if(!name){
+    const typed=prompt('This trailer is not in your list yet. Save it as:',ndTrailerName(raw));
+    name=ndTrailerName(typed||'');
+    if(!name){done();return;}
+  }
+  ndKeepTrailer(name);
+  done();
+}
+function reloadHamburgerLists(){
+  customers = ndLoadCustomers();
+  allTrailers = ndLoadTrailers();
+  populateCustomerDropdown();
+  populateTrailerDropdown();
+  var ov=document.getElementById('settingsOverlay');
+  if(!ov||ov.style.display!=='flex')return;
+  if(document.getElementById('settingsCustomers')&&document.getElementById('settingsCustomers').style.display!=='none') renderCustomerList();
+  if(document.getElementById('settingsTrailers')&&document.getElementById('settingsTrailers').style.display!=='none') renderTrailerList();
+  if(document.getElementById('settingsContacts')&&document.getElementById('settingsContacts').style.display!=='none') renderContactList();
+  if(document.getElementById('settingsChemicals')&&document.getElementById('settingsChemicals').style.display!=='none') renderChemicalList();
+}
+function loadCustomerData(){const s=document.getElementById("customerSelect").value;const c=customers.find(x=>x.name===s);if(window.ndShowSite)ndShowSite();if(c){document.getElementById("thl").value=c.limit||"";document.getElementById("bpay").value=c.pay||"";updateWarning();updateOdometerMiles();refreshPayCompare()}}
+function getTotalGallons(){const tg=parseFloat(document.getElementById('ttval').dataset.tankerGal)||0;const ag=parseFloat(document.getElementById('atl').value)||0;return tg+ag}
+function updateWarning(){const t=getTotalGallons();const l=parseFloat(document.getElementById('thl').value)||999999;const b=document.getElementById("tankWarnBox");const txt=document.getElementById("tankStatusTxt");const v=document.getElementById("ttval");if(t===0){b.className="tankwarn-box";txt.textContent="ENTER WEIGHT ABOVE";v.style.color="#B35A00";return}v.textContent=t.toFixed(1)+" GAL TOTAL";if(t>l){b.className="tankwarn-box danger";txt.innerHTML="⚠️ WARNING — TANK OVERFILL";txt.style.color="#B3261E";v.style.color="#B3261E"}else if(t>=l-200){b.className="tankwarn-box caution";txt.textContent="CAUTION — NEAR HIGH LIMIT";txt.style.color="#B35A00";v.style.color="#B35A00"}else{b.className="tankwarn-box safe";txt.textContent="SAFE TO PUMP";txt.style.color="#1E7B34";v.style.color="#B35A00"}}
+function calcGal(){const w=parseFloat(document.getElementById('tw').value)||0;if(!w){document.getElementById('ttval').textContent='— GAL TOTAL';document.getElementById('ttval').dataset.tankerGal="0";updateWarning();return}const tv=document.getElementById('tki').value||"";let div=9.43;if(tv.indexOf("SD")===0)div=10;else if(tv.indexOf("ISO")===0)div=9.43;const gal=(w/div).toFixed(1);document.getElementById('ttval').dataset.tankerGal=gal;updateWarning()}
+function calcAndUpdate(){calcGal();updateWarning()}
+
+// === DETENTION TIME FUNCTION ===
+function calculateDetention() {
+  const arrDate = document.getElementById("arrivalDate").value;
+  const arrTime = document.getElementById("arrivalTime").value;
+  const depDate = document.getElementById("departureDate").value;
+  const depTime = document.getElementById("departureTime").value;
+
+  const textEl = document.getElementById("detentionText");
+  const amtEl = document.getElementById("detentionAmount");
+
+  if (!arrDate || !arrTime || !depDate || !depTime) {
+    textEl.textContent = "Enter arrival & departure times";
+    amtEl.textContent = "$0.00 (Free)";
+    amtEl.style.color = "#1E7B34";
+    return;
+  }
+
+  const arrival = new Date(`${arrDate}T${arrTime}`);
+  const departure = new Date(`${depDate}T${depTime}`);
+
+  if (departure < arrival) {
+    textEl.textContent = "Departure is before arrival";
+    amtEl.textContent = "$0.00";
+    amtEl.style.color = "#B3261E";
+    return;
+  }
+
+  const diffMs = departure - arrival;
+  const totalMinutes = Math.floor(diffMs / (1000 * 60));
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+
+  const totalHours = diffMs / (1000 * 60 * 60);
+
+  let charge = 0;
+  let status = "";
+
+  if (totalHours <= 2) {
+    charge = 0;
+    status = "Free (≤ 2 hours)";
+    amtEl.style.color = "#1E7B34";
+  } else {
+    const billable = totalHours - 2;
+    charge = billable * 75;
+    status = `${billable.toFixed(2)} hrs @ $75/hr`;
+    amtEl.style.color = "#B35A00";
+  }
+
+  textEl.textContent = `${hours}h ${minutes}m on site`;
+  amtEl.textContent = `$${charge.toFixed(2)} (${status})`;
+}
+
+let reimbCounter=0;
+function addReimbRow(){reimbCounter++;const c=document.getElementById("reimbContainer");const r=document.createElement("div");r.className="reimb-row";r.id="reimb-row-"+reimbCounter;r.innerHTML='<div class="fld reimb-desc"><label>Description</label><input type="text" placeholder="e.g. Reefer fuel, lights" oninput="updateReimbTotal()"></div><div class="fld reimb-amt"><label>Amount ($)</label><input type="number" class="reimb-amt-input" step="0.01" inputmode="decimal" placeholder="0.00" oninput="updateReimbTotal()"></div><button type="button" class="reimb-remove" onclick="removeReimbRow('+reimbCounter+')">Remove</button>';c.appendChild(r);ndAttachVoiceInput(r.querySelector('input[type="text"]'));ndAttachVoiceInput(r.querySelector('input[type="number"]'),{numericOnly:true});updateReimbTotal()}
+function removeReimbRow(id){const r=document.getElementById("reimb-row-"+id);if(r)r.remove();updateReimbTotal()}
+function updateReimbTotal(){let t=0;document.querySelectorAll('#reimbContainer input[type="number"]').forEach(i=>t+=parseFloat(i.value)||0);document.getElementById("reimbTotal").textContent="Total Reimbursement: $"+t.toFixed(2)}
+let fuelCounter=0;
+function getFuelStations(){try{return JSON.parse(localStorage.getItem('fuelStations')||'{}')}catch(e){return{}}}
+function saveFuelStation(name){if(!name||!name.trim())return;const s=getFuelStations();const k=name.trim();s[k]=(s[k]||0)+1;localStorage.setItem('fuelStations',JSON.stringify(s))}
+function addFuelEntry(prefill){fuelCounter++;const id=fuelCounter;const c=document.getElementById('fuelContainer');const e=document.createElement('div');e.className='fuel-entry';e.id='fuel-entry-'+id;e.innerHTML='<button class="remove-fuel-btn" onclick="removeFuelEntry('+id+')">✕</button><div class="fld"><label>Station Name</label><div class="fuel-station-wrap"><input type="text" class="fuel-station-input" data-id="'+id+'" placeholder="Type station name" autocomplete="off" value="'+(prefill&&prefill.station?prefill.station.replace(/"/g,'&quot;'):'')+'">\n<div class="fuel-station-suggestions" id="fuelSugg-'+id+'"></div></div></div><div class="fld"><label>Amount Spent ($)</label><input type="number" step="0.01" placeholder="0.00" class="fuel-amount-input" data-id="'+id+'" value="'+(prefill&&prefill.amount?prefill.amount:'')+'" oninput="updateFuelGrandTotal()"></div><div class="fld" style="margin-bottom:0"><label>Gallons Pumped (optional)</label><input type="number" step="0.01" placeholder="0.00" class="fuel-gallons-input" data-id="'+id+'" value="'+(prefill&&prefill.gallons?prefill.gallons:'')+'" style="font-size:18px"></div>';c.appendChild(e);setupStationAutocomplete(e.querySelector('.fuel-station-input'),e.querySelector('.fuel-station-suggestions'));ndAttachVoiceInput(e.querySelector('.fuel-station-input'));ndAttachVoiceInput(e.querySelector('.fuel-amount-input'),{numericOnly:true});ndAttachVoiceInput(e.querySelector('.fuel-gallons-input'),{numericOnly:true});updateFuelGrandTotal()}
+function removeFuelEntry(id){const e=document.getElementById('fuel-entry-'+id);if(e)e.remove();updateFuelGrandTotal()}
+function updateFuelGrandTotal(){let t=0;document.querySelectorAll('.fuel-amount-input').forEach(i=>t+=parseFloat(i.value)||0);document.getElementById('fuelGrandTotal').textContent='Total Fuel: $'+t.toFixed(2)}
+function setupStationAutocomplete(input,sugg){if(!input)return;input.addEventListener('input',function(){const v=input.value.toLowerCase().trim();const s=getFuelStations();const m=Object.keys(s).filter(x=>v===''||x.toLowerCase().includes(v)).sort((a,b)=>s[b]-s[a]).slice(0,6);if(m.length===0){sugg.classList.remove('show');return}sugg.innerHTML=m.map(x=>'<div class="fuel-station-suggestion" data-station="'+x.replace(/"/g,'&quot;')+'">'+x+'<span class="uses">x'+s[x]+'</span></div>').join('');sugg.classList.add('show');sugg.querySelectorAll('.fuel-station-suggestion').forEach(el=>{el.addEventListener('click',function(){input.value=el.dataset.station;sugg.classList.remove('show');updateFuelGrandTotal()})})});input.addEventListener('focus',function(){if(input.value==='')input.dispatchEvent(new Event('input'))});input.addEventListener('blur',function(){setTimeout(()=>sugg.classList.remove('show'),200)})}
+function scanFuelReceipt(){document.getElementById('fuelReceiptInput').value='';document.getElementById('fuelReceiptInput').click()}
+function processFuelReceiptImage(input){
+  const file=input.files[0];if(!file)return;
+  const statusEl=document.getElementById('fuelScanStatus');
+  statusEl.style.display='block';statusEl.textContent='⏳ Reading receipt...';
+  const apiKey=localStorage.getItem('geminiApiKey');
+  if(!apiKey){statusEl.textContent='⚠️ Gemini API key not set — add it in Settings → Gemini Key';return}
+  const reader=new FileReader();
+  reader.onload=function(ev){
+    const b64=ev.target.result.split(',')[1];
+    const mimeType=file.type||'image/jpeg';
+    const prompt='This is a fuel receipt photo. Extract: station name (brand/chain name like Pilot, Love\'s, Shell, etc.), total dollar amount paid, and gallons pumped. Return ONLY valid JSON: {"station":"...","amount":0.00,"gallons":0.00}. Use 0 for any field you cannot read clearly.';
+    fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key='+apiKey,{
+      method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({contents:[{parts:[{text:prompt},{inlineData:{mimeType:mimeType,data:b64}}]}],generationConfig:{responseMimeType:'application/json'}})
+    }).then(r=>r.json()).then(data=>{
+      const text=data?.candidates?.[0]?.content?.parts?.[0]?.text||'{}';
+      let parsed;try{parsed=JSON.parse(text)}catch(e){parsed={}}
+      if(!parsed.station&&!parsed.amount){statusEl.textContent='⚠️ Could not read receipt — try a clearer photo';return}
+      addFuelEntry({station:parsed.station||'',amount:parsed.amount||0,gallons:parsed.gallons||0});
+      statusEl.textContent='✓ Receipt scanned: '+(parsed.station||'Unknown')+' $'+(parsed.amount||0).toFixed(2)+(parsed.gallons?' / '+(parsed.gallons).toFixed(3)+' gal':'');
+      setTimeout(()=>{statusEl.style.display='none'},4000);
+    }).catch(err=>{statusEl.textContent='⚠️ Scan failed — check connection and try again';console.error('Receipt scan error',err)});
+  };
+  reader.readAsDataURL(file);
+}
+function collectFuelEntries(){const e=[];document.querySelectorAll('.fuel-entry').forEach(en=>{const s=en.querySelector('.fuel-station-input').value.trim();const a=parseFloat(en.querySelector('.fuel-amount-input').value)||0;const g=parseFloat(en.querySelector('.fuel-gallons-input').value)||0;if(s||a>0||g>0)e.push({station:s,amount:a,gallons:g})});return e}
+function collectRecordFromForm(){
+  const f = collectFuelEntries();
+  const r = {
+    id: editingRecordIdx !== -1 && savedRecords[editingRecordIdx] ? savedRecords[editingRecordIdx].id : ('REC-' + Date.now()),
+    driverName: currentDriver,
+    date: document.getElementById("td").value,
+    pickup: document.getElementById("pki").value,
+    customer: document.getElementById("customerSelect").value,
+    basePay: parseFloat(document.getElementById("bpay").value) || 0,
+    highLimit: document.getElementById("thl").value,
+    trailer: document.getElementById("tki").value,
+    arrivalDate: document.getElementById("arrivalDate").value,
+    arrivalTime: document.getElementById("arrivalTime").value,
+    departureDate: document.getElementById("departureDate").value,
+    departureTime: document.getElementById("departureTime").value,
+    tankerWeight: document.getElementById("tw").value,
+    arrivalGallons: document.getElementById("atl").value,
+    departureLoad: document.getElementById("departureLoad").value,
+    totalGallons: document.getElementById("ttval").textContent,
+    notes: document.getElementById("nts").value,
+    odometerIn: document.getElementById("odoIn") ? document.getElementById("odoIn").value : "",
+    odometerOut: document.getElementById("odoOut") ? document.getElementById("odoOut").value : "",
+    miles: calcTripMiles(),
+    costPerMile: calcTripCostPerMile(),
+    reimbursements: [],
+    fuelEntries: f,
+    actualPay: null,
+    bookkeepingComplete: false,
+    timestamp: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  };
+  const ai = document.querySelectorAll('#reimbContainer input[type="number"]');
+  const di = document.querySelectorAll('#reimbContainer input[type="text"]');
+  for (let i = 0; i < ai.length; i++) {
+    if (ai[i].value) {
+      const x = { desc: di[i] ? di[i].value : "", amount: parseFloat(ai[i].value) || 0 };
+      const row = ai[i].closest('.reimb-row');
+      if (row && row.dataset.rcpt) x.rcpt = row.dataset.rcpt;
+      r.reimbursements.push(x);
+    }
+  }
+  if (editingRecordIdx !== -1 && editingRecordIdx < savedRecords.length) {
+    const o = savedRecords[editingRecordIdx];
+    r.actualPay = o.actualPay;
+    r.bookkeepingComplete = o.bookkeepingComplete || false;
+    r.timestamp = o.timestamp || r.timestamp;
+    r.rosaPushedAt = o.rosaPushedAt || null;
+    r.source = o.source;
+  }
+  return r;
+}
+function persistTripFromCurrentForm(opts){
+  opts = opts || {};
+  var editId = (editingRecordIdx !== -1 && savedRecords[editingRecordIdx] && savedRecords[editingRecordIdx].id) || '';
+  loadSavedRecords();
+  if (editId) {
+    var found = -1;
+    for (var i = 0; i < savedRecords.length; i++) {
+      if (savedRecords[i] && savedRecords[i].id === editId) { found = i; break; }
+    }
+    editingRecordIdx = found;
+  }
+  const f = collectFuelEntries();
+  f.forEach(x => { if (x.station) saveFuelStation(x.station); });
+  const r = collectRecordFromForm();
+  if (opts.source && !r.source) r.source = opts.source;
+  if (!window.NickeyPersist) {
+    try {
+      if (editingRecordIdx !== -1 && editingRecordIdx < savedRecords.length) savedRecords[editingRecordIdx] = r;
+      else savedRecords.push(r);
+      localStorage.setItem("nickeySavedRecords", JSON.stringify(savedRecords));
+      return { ok: true, records: savedRecords };
+    } catch (e) {
+      return { ok: false, error: (e && e.message) || String(e) };
+    }
+  }
+  const result = NickeyPersist.upsertRecord(r, {
+    matchIndex: (editingRecordIdx !== -1) ? editingRecordIdx : undefined,
+    matchExisting: !!opts.matchExisting
+  });
+  if (result.ok) {
+    savedRecords = result.records;
+    // Renew the Drive pass on this tap so the trip is sent now, not later.
+    result.sending = !!(window.NDSync && NDSync.renewOnTap && NDSync.renewOnTap());
+  }
+  return result;
+}
+function saveRecord(){
+  hyCloseMenu();
+  const wasEdit = editingRecordIdx !== -1;
+  const result = persistTripFromCurrentForm({ source: 'manual' });
+  if (!result.ok) {
+    alert("Could not save record.\n\n" + (result.error || "Storage write failed."));
+    return;
+  }
+  // A pop-up box would get in the way of Google's sign-in window, so use a toast then.
+  const tell = (result.sending && window.NickeyPersist)
+    ? function (m) { NickeyPersist.showToast(m + ' Sending to Drive', false); }
+    : function (m) { alert(m); };
+  if (wasEdit) {
+    tell("Record updated!");
+    editingRecordIdx = -1;
+    document.getElementById("editBanner").classList.remove("active");
+    clearAllFormFields();
+    setTdy();
+    return;
+  }
+  tell("Record saved!");
+}
+var savedRecordSelectedIds = {};
+function savedRecordKey(r, idx) {
+  return (r && r.id) ? String(r.id) : ('idx-' + idx);
+}
+function viewSavedRecords() {
+  var ov = document.getElementById('savedRecordsOverlay');
+  hyCloseMenu();
+  renderSavedRecordsBody();
+  ov.style.display = 'flex';
+}
+function renderSavedRecordsBody() {
+  loadSavedRecords();
+  var b = document.getElementById('savedRecordsBody');
+  if (!b) return;
+  if (!savedRecords.length) {
+    savedRecordSelectedIds = {};
+    b.innerHTML = '<div style="padding:30px 10px;text-align:center;color:#6B625A;">No saved records yet.</div>';
+    return;
+  }
+  var selectedCount = 0;
+  savedRecords.forEach(function (r, idx) {
+    if (savedRecordSelectedIds[savedRecordKey(r, idx)]) selectedCount++;
+  });
+  var allChecked = selectedCount === savedRecords.length;
+  var h = '';
+  h += '<div class="sr-toolbar">';
+  h += '<label style="display:flex;align-items:center;gap:8px;font-size:14px;color:#24201C;flex:1;min-width:140px;">';
+  h += '<input type="checkbox" class="sr-check" id="srSelectAll"' + (allChecked ? ' checked' : '') + ' onclick="toggleSelectAllSavedRecords(this.checked)"> Select all</label>';
+  h += '</div>';
+  h += '<div id="srPushStatus" style="display:none;margin-bottom:12px;padding:10px;background:#fff;border:1px solid #F2C796;border-radius:8px;font-size:13px;color:#6B625A;line-height:1.45;"></div>';
+  // Newest trip date first. Same date: last added first. realIdx is the stored position.
+  savedRecords.map(function (r, i) { return i; }).sort(function (a, b) {
+    var da = String((savedRecords[a] && savedRecords[a].date) || '');
+    var db = String((savedRecords[b] && savedRecords[b].date) || '');
+    if (da !== db) return da < db ? 1 : -1;
+    return b - a;
+  }).forEach(function (realIdx) {
+    var r = savedRecords[realIdx];
+    var key = savedRecordKey(r, realIdx);
+    var checked = !!savedRecordSelectedIds[key];
+    var ft = (r.fuelEntries || []).reduce(function (sum, f) { return sum + (parseFloat(f.amount) || 0); }, 0);
+    h += '<div class="sr-row">';
+    h += '<input type="checkbox" class="sr-check" data-sr-key="' + String(key).replace(/"/g, '&quot;') + '"' + (checked ? ' checked' : '') + ' onclick="event.stopPropagation(); toggleSavedRecordSelected(this)">';
+    h += '<div style="flex:1;min-width:0;cursor:pointer;padding-right:36px;" onclick="loadRecordIntoForm(' + realIdx + '); closeSavedRecords();">';
+    h += '<div style="font-family:Rajdhani,sans-serif;font-size:18px;font-weight:700;color:#B35A00;">Pickup #' + (r.pickup || '—') + '</div>';
+    h += '<div style="font-size:13px;color:#6B625A;">' + (r.date || '') + ' • ' + (r.customer || '') + '</div>';
+    h += '<div style="font-size:13px;color:#1E7B34;margin-top:4px;">Base Pay: $' + (r.basePay || 0).toFixed(2);
+    if (ft > 0) h += ' • Fuel: $' + ft.toFixed(2);
+    if (r.miles > 0) h += ' • ' + r.miles + ' mi';
+    h += '</div>';
+    h += savedRecordBaselineHtml(r);
+    h += '</div>';
+    h += '<button onclick="deleteSavedRecord(' + realIdx + '); event.stopImmediatePropagation();" style="position:absolute;top:12px;right:12px;background:#FDE7E5;color:#B3261E;border:none;border-radius:6px;padding:6px 10px;font-size:13px;">🗑️</button>';
+    h += '</div>';
+  });
+  b.innerHTML = h;
+}
+function toggleSavedRecordSelected(el) {
+  var key = el && el.getAttribute('data-sr-key');
+  if (!key) return;
+  if (el.checked) savedRecordSelectedIds[key] = true;
+  else delete savedRecordSelectedIds[key];
+  var all = document.getElementById('srSelectAll');
+  if (all) {
+    var n = 0;
+    savedRecords.forEach(function (r, idx) {
+      if (savedRecordSelectedIds[savedRecordKey(r, idx)]) n++;
+    });
+    all.checked = savedRecords.length > 0 && n === savedRecords.length;
+  }
+}
+function toggleSelectAllSavedRecords(checked) {
+  savedRecords.forEach(function (r, idx) {
+    var key = savedRecordKey(r, idx);
+    if (checked) savedRecordSelectedIds[key] = true;
+    else delete savedRecordSelectedIds[key];
+  });
+  renderSavedRecordsBody();
+}
+function setSrPushStatus(msg, kind) {
+  var el = document.getElementById('srPushStatus');
+  if (!el) return;
+  el.style.display = msg ? 'block' : 'none';
+  el.textContent = msg || '';
+  el.style.color = kind === 'ok' ? '#1E7B34' : (kind === 'err' ? '#B3261E' : '#6B625A');
+  el.style.borderColor = kind === 'ok' ? '#1E7B34' : (kind === 'err' ? '#cc0000' : '#F2C796');
+  el.style.whiteSpace = 'pre-wrap';
+}
+function pushSelectedToRosa() {
+  var selected = [];
+  savedRecords.forEach(function (r, idx) {
+    if (savedRecordSelectedIds[savedRecordKey(r, idx)]) selected.push(r);
+  });
+  if (!selected.length) {
+    alert('Select at least one saved trip.');
+    return;
+  }
+  if (pushSelectedToRosa._busy) return;
+  if (!window.NickeyRosa) {
+    setSrPushStatus('Skipped: Rosa push is not loaded yet. Check the network and reopen the app.', 'err');
+    return;
+  }
+  if (!NickeyRosa.isConfigured()) {
+    setSrPushStatus('Skipped ' + selected.length + ' (no Firebase config). Paste it in Settings → Rosa first.', 'err');
+    return;
+  }
+  if (!NickeyRosa.currentUser()) {
+    setSrPushStatus('Skipped ' + selected.length + ' (not signed in). Sign in under Settings → Rosa (email / password) first.', 'err');
+    return;
+  }
+  var i = 0;
+  var pushed = 0;
+  var failed = [];
+  pushSelectedToRosa._busy = true;
+  function finish() {
+    pushSelectedToRosa._busy = false;
+    var lines = ['Pushed ' + pushed + ' of ' + selected.length + '.'];
+    if (failed.length) {
+      lines.push('Failed ' + failed.length + ':');
+      failed.forEach(function (f) { lines.push('• ' + f); });
+    }
+    renderSavedRecordsBody();
+    setSrPushStatus(lines.join('\n'), failed.length && !pushed ? 'err' : 'ok');
+  }
+  function next() {
+    if (i >= selected.length) {
+      finish();
+      return;
+    }
+    var rec = selected[i];
+    setSrPushStatus('Pushing ' + (i + 1) + ' of ' + selected.length + '…');
+    var now = new Date().toISOString();
+    var doc = NickeyRosa.buildTripDoc(NickeyRosa.savedRecordToTripInput(rec, customers), now);
+    Promise.resolve()
+      .then(function () { return NickeyRosa.pushTrip(doc); })
+      .then(function () {
+        stampRosaPushed(doc.pickup, now, rec && rec.id);
+        pushed++;
+        i++;
+        next();
+      })
+      .catch(function (err) {
+        var who = (doc && doc.pickup) || (rec && rec.pickup) || '?';
+        failed.push(who + ' — ' + ((err && err.message) ? err.message : String(err)));
+        i++;
+        next();
+      });
+  }
+  next();
+}
+function closeSavedRecords(){document.getElementById("savedRecordsOverlay").style.display="none"}
+function loadRecordIntoForm(idx){if(idx<0||idx>=savedRecords.length)return;const r=savedRecords[idx];editingRecordIdx=idx;document.getElementById("editBanner").classList.add("active");document.getElementById("editPickupLabel").textContent="Pickup #"+r.pickup;document.getElementById("td").value=r.date;document.getElementById("pki").value=r.pickup;upPk();ndSelectValue('customerSelect',r.customer);document.getElementById("bpay").value=r.basePay;document.getElementById("thl").value=r.highLimit;ndSelectValue('tki',r.trailer);document.getElementById("arrivalDate").value=r.arrivalDate;document.getElementById("arrivalTime").value=r.arrivalTime;document.getElementById("departureDate").value=r.departureDate;document.getElementById("departureTime").value=r.departureTime;document.getElementById("tw").value=r.tankerWeight;document.getElementById("atl").value=r.arrivalGallons;document.getElementById("departureLoad").value=r.departureLoad;document.getElementById("nts").value=r.notes||"";if(document.getElementById("odoIn"))document.getElementById("odoIn").value=r.odometerIn||"";if(document.getElementById("odoOut"))document.getElementById("odoOut").value=r.odometerOut||"";document.getElementById("reimbContainer").innerHTML="";(r.reimbursements||[]).forEach(rei=>{addReimbRow();if(rei.rcpt)document.getElementById("reimbContainer").lastElementChild.dataset.rcpt=rei.rcpt});document.querySelectorAll('#reimbContainer input[type="text"]').forEach((inp,i)=>{if(r.reimbursements[i])inp.value=r.reimbursements[i].desc});document.querySelectorAll('#reimbContainer input[type="number"]').forEach((inp,i)=>{if(r.reimbursements[i])inp.value=r.reimbursements[i].amount});document.getElementById("fuelContainer").innerHTML="";(r.fuelEntries||[]).forEach(f=>addFuelEntry(f));updateWarning();updateRemaining();updateReimbTotal();updateFuelGrandTotal();calculateDetention();updateOdometerMiles();saveFormState();hyGo('home');hyRefresh();window.scrollTo(0,0)}
+function deleteSavedRecord(idx){
+  if (!confirm("Delete this record?")) return;
+  loadSavedRecords();
+  var result;
+  if (window.NickeyPersist) {
+    result = NickeyPersist.deleteRecordAt(idx);
+  } else {
+    savedRecords.splice(idx, 1);
+    try {
+      localStorage.setItem("nickeySavedRecords", JSON.stringify(savedRecords));
+      result = { ok: true, records: savedRecords };
+    } catch (e) {
+      result = { ok: false, error: (e && e.message) || String(e) };
+    }
+  }
+  if (!result.ok) {
+    alert("Could not delete record.\n\n" + (result.error || "Storage write failed."));
+    return;
+  }
+  savedRecords = result.records || [];
+  viewSavedRecords();
+}
+function printForm(){hyPrint()}
+function toggleMenu(){const o=document.getElementById("menuOverlay");if(!o)return;const opening=o.style.display!=="flex";o.style.display=opening?"flex":"none";document.body.classList.toggle("nd-menu-open",opening)}
+(function(){var ov=document.getElementById("menuOverlay");if(!ov)return;var startY=0,moved=false;ov.addEventListener("touchstart",function(e){if(!e.touches||!e.touches.length)return;startY=e.touches[0].clientY;moved=false},{passive:true});ov.addEventListener("touchmove",function(e){if(!e.touches||!e.touches.length)return;if(Math.abs(e.touches[0].clientY-startY)>10)moved=true},{passive:true});ov.addEventListener("click",function(e){if(e.target!==ov)return;if(moved){moved=false;return}toggleMenu()})})();
+const roadsideData={superD:{title:"Super D Tankers",items:[{name:"Unit #52"},{name:"Unit #94"},{name:"Unit #45"},{name:"Unit #37"},{name:"Unit #5520 (BREN)"}]},shops:[{name:"Dobbs Peterbilt - Memphis",phone:"901-345-7811",addr:"4314 Old Lamar Ave, Memphis TN"},{name:"Dobbs Peterbilt - Nashville",phone:"615-256-3491",addr:"825 Visco Dr, Nashville TN"},{name:"Dobbs Peterbilt - Knoxville",phone:"865-637-3030",addr:"4001 N Cherry St, Knoxville TN"},{name:"Dobbs Peterbilt - Jackson",phone:"731-422-2191",addr:"110 Stonebrook Pl, Jackson TN"},{name:"Element Fleet Roadside",phone:"800-243-2476",addr:"24/7 Roadside Assistance"}]};
+function openRoadsideEmergencies(){hyCloseMenu();let h='<div style="margin-bottom:18px;"><div style="font-family:Rajdhani,sans-serif;font-size:18px;font-weight:700;color:#B35A00;letter-spacing:2px;text-transform:uppercase;border-bottom:2px solid #FF8200;padding-bottom:8px;margin-bottom:10px;">🚙 SUPER D TANKERS</div><div style="font-size:13px;color:#6B625A;margin-bottom:10px;font-style:italic;">Tap a unit for full details</div>';roadsideData.superD.items.forEach((u,i)=>{h+='<div onclick="openTrailerDetail('+i+')" style="background:#FFF8F0;border:1px solid #FF8200;border-radius:8px;padding:18px;margin-bottom:10px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;"><div style="font-weight:700;color:#B35A00;font-size:20px;">'+u.name+'</div><div style="color:#B35A00;font-size:22px;">▶</div></div>'});h+='</div>';h+='<div><div style="font-family:Rajdhani,sans-serif;font-size:18px;font-weight:700;color:#B35A00;letter-spacing:2px;text-transform:uppercase;border-bottom:2px solid #cc0000;padding-bottom:6px;margin-bottom:10px;">🔧 REPAIR SHOPS</div>';roadsideData.shops.forEach(s=>{h+='<div style="background:#FFF8F0;border:1px solid #F2C796;border-radius:8px;padding:10px;margin-bottom:8px;"><div style="font-weight:700;color:#24201C;">'+s.name+'</div><div style="font-size:13px;color:#24201C;">'+s.addr+'</div><a href="tel:'+s.phone.replace(/-/g,'')+'" style="display:inline-block;margin-top:8px;background:#b71c1c;color:#fff;padding:8px 14px;border-radius:6px;font-weight:700;text-decoration:none;font-size:14px;">'+s.phone+'</a></div>'});h+='</div>';document.getElementById("emergBody").innerHTML=h;hyRoadsideExtra(document.getElementById("emergBody"));document.getElementById("emergencyOverlay").style.display="flex"}
+function openTrailerDetail(idx){const pv=hyPrivate();const unit=roadsideData.superD.items[idx];const own=(pv.units||{})[unit.name]||{};const need="Not on this phone yet";const u={name:unit.name,vin:escHtml(own.vin||need),plate:escHtml(own.plate||need)};let m=document.getElementById('trailerDetailOverlay');if(!m){m=document.createElement('div');m.id='trailerDetailOverlay';m.style.cssText='position:fixed;top:0;left:0;width:100%;height:100%;background:#fff;z-index:500;overflow-y:auto;display:none;';document.body.appendChild(m);}m.innerHTML='<div style="padding:20px 18px;max-width:520px;margin:0 auto;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px;border-bottom:3px solid #FF8200;padding-bottom:14px;"><div style="font-family:Rajdhani,sans-serif;font-size:28px;font-weight:700;color:#24201C;letter-spacing:2px;">'+u.name+'</div><button onclick="closeTrailerDetail()" style="background:#8a0000;color:#fff;padding:10px 18px;border-radius:8px;font-weight:700;border:none;font-size:16px;cursor:pointer;">✕ CLOSE</button></div><div style="background:#fff;border:2px solid #cc0000;border-radius:12px;padding:18px;margin-bottom:18px;text-align:center;"><div style="font-family:Rajdhani,sans-serif;font-size:14px;color:#24201C;letter-spacing:2px;text-transform:uppercase;margin-bottom:10px;">📞 Element Trailer Repair — Roadside</div><a href="tel:18003286103" style="display:block;background:#cc0000;color:#fff;padding:18px;border-radius:10px;font-family:Rajdhani,sans-serif;font-size:26px;font-weight:700;text-decoration:none;letter-spacing:2px;">📲 CALL 1-800-328-6103</a></div><div style="background:#FFF3E6;border:2px solid #FF8200;border-radius:12px;padding:20px;margin-bottom:18px;text-align:center;"><div style="font-size:13px;color:#24201C;text-transform:uppercase;letter-spacing:2px;margin-bottom:8px;">Cab Card / Account Number</div><div style="font-family:Rajdhani,sans-serif;font-size:38px;font-weight:700;color:#24201C;letter-spacing:4px;">'+escHtml(pv.account||need)+'</div></div><div style="background:#fff;border:1px solid #F2C796;border-radius:12px;padding:18px;"><div style="margin-bottom:18px;"><div style="font-size:13px;color:#24201C;text-transform:uppercase;letter-spacing:2px;margin-bottom:6px;">VIN</div><div style="font-family:monospace;font-size:22px;color:#24201C;font-weight:700;word-break:break-all;letter-spacing:1px;">'+u.vin+'</div></div><div><div style="font-size:13px;color:#24201C;text-transform:uppercase;letter-spacing:2px;margin-bottom:6px;">License Plate</div><div style="font-family:Rajdhani,sans-serif;font-size:28px;color:#24201C;font-weight:700;letter-spacing:2px;">'+u.plate+'</div></div></div><button onclick="closeTrailerDetail()" style="width:100%;margin-top:20px;padding:16px;background:#FFF3E6;color:#24201C;border:1px solid #FF8200;border-radius:10px;font-size:18px;font-weight:700;cursor:pointer;">← Back to Roadside Emergencies</button></div>';m.style.display='block';hyUnitExtra(m.firstElementChild,u.name);}
+function closeTrailerDetail(){const m=document.getElementById('trailerDetailOverlay');if(m)m.style.display='none';}
+function toggleTrailerCard(card){const d=card.querySelector('.trailer-details');const a=card.querySelector('.expand-arrow');if(d.style.display==='none'){d.style.display='block';a.textContent='▲';}else{d.style.display='none';a.textContent='▼';}}
+function closeEmergency(){document.getElementById("emergencyOverlay").style.display="none"}
+function openSettings(){hyCloseMenu();document.getElementById("settingsOverlay").style.display="flex";renderCustomerList();renderTrailerList()}
+function closeSettings(){document.getElementById("settingsOverlay").style.display="none"}
+function switchSettingsTab(tab){
+  [0,1,2,3,4,5].forEach(function(i){var b=document.getElementById("tab"+i);if(b){b.style.background=tab===i?"#B35A00":"#FFF3E6";b.style.color=tab===i?"#B35A00":"#24201C";}});
+  document.getElementById("settingsCustomers").style.display=tab===0?"block":"none";
+  document.getElementById("settingsTrailers").style.display=tab===1?"block":"none";
+  document.getElementById("settingsContacts").style.display=tab===2?"block":"none";
+  document.getElementById("settingsChemicals").style.display=tab===3?"block":"none";
+  var bot=document.getElementById("settingsBot");if(bot)bot.style.display=tab===4?"block":"none";
+  var rosa=document.getElementById("settingsRosa");if(rosa)rosa.style.display=tab===5?"block":"none";
+  if(tab===0) renderCustomerList();
+  if(tab===1) renderTrailerList();
+  if(tab===2) renderContactList();
+  if(tab===3) renderChemicalList();
+  if(tab===4){
+    if(window.NickeyBot) NickeyBot.hydrateSettingsForm();
+    if(window.NickeyBotDrive) NickeyBotDrive.hydrateStatus();
+  }
+  if(tab===5) hydrateRosaSettings();
+}
+
+// ── Contacts management ───────────────────────────────────────────────────────
+var DEFAULT_CONTACTS = [
+  {label:'Dispatcher', email:'', purpose:'dispatch'},
+  {label:'Intermodal Dispatcher', email:'', purpose:'intermodal'},
+  {label:'Bookkeeper', email:'', purpose:'bookkeeper'}
+];
+function getOrInitContacts(){
+  if(window.NickeyPersist&&typeof NickeyPersist.loadMasterList==='function'){
+    var loaded=NickeyPersist.loadMasterList('nickeyContacts');
+    if(loaded&&loaded.list&&loaded.list.length)return loaded.list;
+  }
+  try{var s=localStorage.getItem('nickeyContacts');if(s)return JSON.parse(s);}catch(e){}
+  var d=JSON.parse(JSON.stringify(DEFAULT_CONTACTS));
+  return d;
+}
+function saveContactsStore(contacts){
+  if(window.NickeyPersist&&typeof NickeyPersist.writeMasterList==='function'){
+    NickeyPersist.writeMasterList('nickeyContacts', contacts, { allowEmpty: true });
+    return;
+  }
+  localStorage.setItem('nickeyContacts',JSON.stringify(contacts));
+}
+function renderContactList(){
+  var contacts=getOrInitContacts();
+  var list=document.getElementById('contactList');
+  if(!list)return;
+  list.innerHTML='';
+  contacts.forEach(function(c,idx){
+    var card=document.createElement('div');
+    card.style.cssText='background:#fff;border:1px solid #F2C796;border-radius:8px;padding:12px;margin-bottom:10px;';
+    card.innerHTML=
+      '<div style="display:flex;gap:8px;align-items:flex-start;">'+
+        '<div style="flex:1;min-width:0;">'+
+          '<input type="text" value="'+c.label.replace(/"/g,'&quot;')+'" placeholder="Label"'+
+            ' style="width:100%;padding:8px;border-radius:6px;border:1px solid #F2C796;background:#FFF8F0;color:#24201C;margin-bottom:6px;font-size:14px;"'+
+            ' onchange="updateContact('+idx+',\'label\',this.value)">'+
+          '<input type="email" value="'+c.email.replace(/"/g,'&quot;')+'" placeholder="email@example.com"'+
+            ' style="width:100%;padding:8px;border-radius:6px;border:1px solid #F2C796;background:#FFF8F0;color:#24201C;font-size:14px;"'+
+            ' onchange="updateContact('+idx+',\'email\',this.value)">'+
+          '<div style="font-size:11px;color:#6B625A;margin-top:4px;">purpose: '+c.purpose+'</div>'+
+        '</div>'+
+        '<button onclick="deleteContact('+idx+')" style="background:#8a0000;color:#fff;border:none;border-radius:6px;padding:8px 10px;cursor:pointer;font-size:16px;flex-shrink:0;">🗑</button>'+
+      '</div>';
+    list.appendChild(card);
+  });
+}
+function updateContact(idx,field,value){var c=getOrInitContacts();if(c[idx])c[idx][field]=value;saveContactsStore(c);}
+function deleteContact(idx){var c=getOrInitContacts();c.splice(idx,1);saveContactsStore(c);renderContactList();}
+function addNewContact(){
+  var label=prompt('Contact label (e.g. "Night Dispatcher"):');if(!label||!label.trim())return;
+  var email=prompt('Email address:');if(!email||!email.trim())return;
+  var purpose=prompt('Purpose key — used to look up this contact in the app\n(e.g. "dispatch", "intermodal", "bookkeeper", or a custom key):');
+  if(!purpose||!purpose.trim())return;
+  var c=getOrInitContacts();
+  c.push({label:label.trim(),email:email.trim(),purpose:purpose.trim().toLowerCase()});
+  saveContactsStore(c);renderContactList();
+}
+
+// ── HTML escape helper ────────────────────────────────────────────────────────
+function escHtml(s){return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
+
+// ── Custom SDS management ─────────────────────────────────────────────────────
+function getCustomSDS(){
+  if(window.NickeyPersist&&typeof NickeyPersist.loadMasterList==='function'){
+    var loaded=NickeyPersist.loadMasterList('nickeyCustomSDS');
+    if(loaded&&Array.isArray(loaded.list))return loaded.list;
+  }
+  try{return JSON.parse(localStorage.getItem('nickeyCustomSDS')||'[]');}catch(e){return[];}
+}
+function saveCustomSDSStore(arr){
+  if(window.NickeyPersist&&typeof NickeyPersist.writeMasterList==='function'){
+    NickeyPersist.writeMasterList('nickeyCustomSDS', arr||[], { allowEmpty: true });
+    return;
+  }
+  localStorage.setItem('nickeyCustomSDS',JSON.stringify(arr||[]));
+}
+
+function renderChemicalList(){
+  var arr=getCustomSDS();
+  var list=document.getElementById('chemicalList');
+  if(!list)return;
+  if(arr.length===0){list.innerHTML='<div style="color:#6B625A;text-align:center;padding:20px;font-size:14px;">No custom chemicals added yet.</div>';return;}
+  list.innerHTML='';
+  arr.forEach(function(c,idx){
+    var card=document.createElement('div');
+    card.style.cssText='background:#fff;border:1px solid #F2C796;border-radius:8px;padding:12px;margin-bottom:10px;';
+    card.innerHTML=
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">'+
+        '<div style="font-family:Rajdhani,sans-serif;font-size:16px;color:#B35A00;font-weight:700;">'+escHtml(c.name)+'</div>'+
+        '<button onclick="deleteCustomChem('+idx+')" style="background:#8a0000;color:#fff;border:none;border-radius:6px;padding:6px 10px;cursor:pointer;font-size:14px;">🗑</button>'+
+      '</div>'+
+      '<div style="font-size:12px;color:#6B625A;">'+(c.unNumber?escHtml(c.unNumber):'')+
+        (c.hazardClass?' · '+escHtml(c.hazardClass):'')+
+      '</div>'+
+      (c.ppeNotes?'<div style="font-size:12px;color:#1E7B34;margin-top:4px;">PPE: '+escHtml(c.ppeNotes)+'</div>':'');
+    list.appendChild(card);
+  });
+}
+
+function deleteCustomChem(idx){
+  if(!confirm('Delete this chemical?'))return;
+  var arr=getCustomSDS();arr.splice(idx,1);saveCustomSDSStore(arr);
+  renderChemicalList();renderCustomSDSCards();
+}
+
+function addNewChemical(){
+  var name=prompt('Chemical name (e.g. "Sodium Hydroxide"):');
+  if(!name||!name.trim())return;
+  var unNumber=prompt('UN Number (e.g. "UN 1823"):','') || '';
+  var hazardClass=prompt('Hazard class (e.g. "8 — Corrosive"):','') || '';
+  var ppeNotes=prompt('Key PPE (e.g. "Face shield, chemical gloves, apron"):','') || '';
+  var emergencyNotes=prompt('Emergency response notes:','') || '';
+  var arr=getCustomSDS();
+  arr.push({id:'custom-'+Date.now(),name:name.trim(),unNumber:unNumber.trim(),hazardClass:hazardClass.trim(),ppeNotes:ppeNotes.trim(),emergencyNotes:emergencyNotes.trim()});
+  saveCustomSDSStore(arr);renderChemicalList();renderCustomSDSCards();
+  alert('Chemical added! It now appears on the main SDS screen.');
+}
+
+function renderCustomSDSCards(){
+  var grid=document.getElementById('sdsGrid');
+  if(!grid)return;
+  grid.querySelectorAll('.sds-card-custom').forEach(function(el){el.remove();});
+  getCustomSDS().forEach(function(c){
+    var card=document.createElement('div');
+    card.className='sds-card sds-card-custom';
+    card.onclick=function(){window.open('sds.html?chem='+encodeURIComponent(c.id),'_blank');};
+    card.innerHTML=
+      '<h4>⚗️ '+escHtml(c.name)+'</h4>'+
+      (c.unNumber||c.hazardClass?'<p><strong>'+(c.unNumber?escHtml(c.unNumber):'')+(c.hazardClass?' &middot; '+escHtml(c.hazardClass):'')+'</strong></p>':'')+
+      (c.ppeNotes?'<p class="ppe">PPE: '+escHtml(c.ppeNotes)+'</p>':'')+
+      (c.emergencyNotes?'<ul><li>'+escHtml(c.emergencyNotes)+'</li></ul>':'')+
+      '<button class="btn">View Reference Card</button>';
+    grid.appendChild(card);
+  });
+}
+function ndOpenPayPercent(){document.getElementById("payPctInput").value=ndPayPercent()||"";document.getElementById("payPctOverlay").style.display="flex"}
+function ndClosePayPercent(){document.getElementById("payPctOverlay").style.display="none"}
+function ndSavePayPercent(){
+  const name = document.getElementById("customerSelect").value;
+  const before = customers.find(x => x.name === name);
+  const oldPay = before ? Number(before.pay) || 0 : 0;
+  if (!ndSetPayPercent(document.getElementById("payPctInput").value)) { alert("Enter a number from 1 to 100."); return; }
+  customers = ndLoadCustomers();
+  populateCustomerDropdown();
+  const now = customers.find(x => x.name === name);
+  const box = document.getElementById("bpay");
+  /* A trip opened from Saved Records keeps the pay it was saved with. */
+  if (now && editingRecordIdx < 0 && (Number(box.value) || 0) === oldPay) { box.value = now.pay || ""; refreshPayCompare(); saveFormState(); }
+  ndClosePayPercent();
+}
+function changeDriverName(){const name=prompt("Enter driver name:",currentDriver);if(name&&name.trim()){currentDriver=name.trim();localStorage.setItem("currentDriver",currentDriver);document.getElementById("driverBadge").textContent="👤 "+currentDriver;toggleMenu()}}
+function addNewCustomer(){const name=prompt("Enter customer name:");if(name&&name.trim()){const pay=prompt("Enter base pay:","0.00");const limit=prompt("Enter high limit (gallons):","0");customers.push({name:name.trim(),limit:parseFloat(limit)||0,pay:parseFloat(pay)||0,address:""});populateCustomerDropdown();var ok=ndSaveCustomers(customers);renderCustomerList();if(ok===false){alert("Could not save customer. Storage may be full — free space and try again.");return}alert("Customer added!")}}
+/* V 9.7: a name read off paperwork that is not in the list yet gets saved as a new
+   customer (one tap to confirm or fix the spelling) so the drop-down can show it. */
+function ndAddScannedCustomer(rawName, destCity){
+  var name = String(rawName || '').replace(/\s+/g, ' ').trim();
+  if (!name) return '';
+  var city = String(destCity || '').replace(/\s+/g, ' ').trim();
+  if (city && name.toLowerCase().indexOf(city.split(',')[0].trim().toLowerCase()) === -1) name = name + ' ' + city;
+  customers = ndLoadCustomers();
+  var same = customers.find(function (c) { return c && String(c.name).toLowerCase() === name.toLowerCase(); });
+  if (same) { populateCustomerDropdown(); return same.name; }
+  var typed = prompt('This customer is not in your list yet. Save it as:', name);
+  if (typed == null) return '';
+  typed = String(typed).replace(/\s+/g, ' ').trim();
+  if (!typed) return '';
+  var dup = customers.find(function (c) { return c && String(c.name).toLowerCase() === typed.toLowerCase(); });
+  if (!dup) {
+    customers.push({ name: typed, limit: 0, pay: 0, address: '' });
+    if (ndSaveCustomers(customers) === false) alert('Could not save the new customer. Storage may be full.');
+  }
+  populateCustomerDropdown();
+  return dup ? dup.name : typed;
+}
+function addNewTrailer(){const name=ndTrailerName(prompt("Enter trailer number:")||'');if(!name)return;if(ndMatchTrailer(name,allTrailers)){alert(ndMatchTrailer(name,allTrailers)+" is already in your list.");return}allTrailers.push(name);populateTrailerDropdown();var ok=ndSaveTrailers(allTrailers);renderTrailerList();if(ok===false){alert("Could not save trailer. Storage may be full — free space and try again.");return}alert("Trailer added!")}
+function deleteTrailer(index){if(!confirm('Remove this trailer from the list?'))return;allTrailers.splice(index,1);var ok=ndSaveTrailers(allTrailers);populateTrailerDropdown();renderTrailerList();if(ok===false)alert('Could not save trailer list. Storage may be full.')}
+function hyEditing(){return editingRecordIdx!==-1}
+function hyStartFresh(){editingRecordIdx=-1;document.getElementById("editBanner").classList.remove("active");clearAllFormFields();setTdy()}
+function exitEditMode(){if(confirm("Exit edit mode and return to new record?")){editingRecordIdx=-1;document.getElementById("editBanner").classList.remove("active");clearAllFormFields();setTdy()}}
+function pasteDispatchText(){
+  document.getElementById('pasteDispatchOverlay').style.display='flex';
+  document.getElementById('pasteDispatchTextarea').value='';
+  document.getElementById('pasteDispatchResult').innerHTML='';
+}
+function closePasteDispatch(){ document.getElementById('pasteDispatchOverlay').style.display='none'; }
+
+var lastParsedDispatch = null;
+
+async function parseDispatchWithAI(){
+  const text = document.getElementById('pasteDispatchTextarea').value.trim();
+  if (!text){ alert('Paste dispatch text first.'); return; }
+  let apiKey = localStorage.getItem('geminiApiKey');
+  if (!apiKey){ apiKey = prompt('Enter your Gemini API key:'); if (!apiKey) return; localStorage.setItem('geminiApiKey', apiKey); }
+  const btn = document.getElementById('parseDispatchBtn');
+  btn.textContent = '⏳ Parsing...'; btn.disabled = true;
+  document.getElementById('pasteDispatchResult').innerHTML = '';
+  try {
+    const prompt = `You are extracting dispatch data for a chemical tanker truck driver. Extract fields from this dispatch text and return JSON only.\n\nDispatch text:\n${text}\n\nReturn this exact JSON:\n{\n  "pickupDate": "YYYY-MM-DD or empty string",\n  "pickupNumber": "BOL or load/pickup number (usually 10 digits)",\n  "customer": "delivery destination name only — NOT the shipper or origin facility",\n  "basePay": number or null,\n  "trailerNumber": "tanker or trailer number if present",\n  "highLimit": number or null,\n  "notes": "special instructions or empty string"\n}\nReturn only valid JSON.`;
+    const res = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + apiKey, {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({contents:[{parts:[{text:prompt}]}], generationConfig:{responseMimeType:'application/json'}})
+    });
+    if (!res.ok){ const e = await res.json(); throw new Error(e.error?.message || 'API error ' + res.status); }
+    const data = await res.json();
+    const raw = data.candidates?.[0]?.content?.parts?.[0]?.text;
+    if (!raw) throw new Error('No response from AI.');
+    lastParsedDispatch = JSON.parse(raw);
+    renderParsedDispatch(lastParsedDispatch);
+  } catch(err){
+    document.getElementById('pasteDispatchResult').innerHTML = '<div style="color:#B3261E;padding:12px;background:#FDE7E5;border-radius:8px;font-size:13px;">⚠ ' + err.message + '</div>';
+  }
+  btn.textContent = '🤖 PARSE WITH AI'; btn.disabled = false;
+}
+
+function renderParsedDispatch(f){
+  const matchCustomer = customers.find(c => {
+    const cn = (f.customer||'').toLowerCase();
+    const words = cn.split(/\s+/).filter(w => w.length > 3);
+    return words.some(w => c.name.toLowerCase().includes(w));
+  });
+  const row = (lbl, val, ok) =>
+    '<div style="display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid #F2C796;">' +
+    '<div style="font-size:12px;color:#6B625A;text-transform:uppercase;letter-spacing:1px;">' + lbl + '</div>' +
+    '<div style="font-size:14px;color:' + (ok?'#1E7B34':'#24201C') + ';font-weight:600;">' + (val||'<span style="color:#6B625A">—</span>') + '</div></div>';
+  let html = '<div style="background:#fff;border:1px solid #F2C796;border-radius:10px;padding:14px;">';
+  html += '<div style="font-family:Rajdhani,sans-serif;font-size:15px;font-weight:700;color:#B35A00;letter-spacing:1px;margin-bottom:10px;">EXTRACTED FIELDS</div>';
+  html += row('Pickup Date', f.pickupDate, !!f.pickupDate);
+  html += row('Pickup #', f.pickupNumber, !!f.pickupNumber);
+  html += row('Customer', f.customer, !!matchCustomer);
+  if (matchCustomer) html += '<div style="font-size:11px;color:#6B625A;padding:2px 0 6px;text-align:right;">✓ Matched: ' + matchCustomer.name + '</div>';
+  html += row('Base Pay', f.basePay ? '$' + parseFloat(f.basePay).toFixed(2) : null, !!f.basePay);
+  html += row('Trailer #', f.trailerNumber, !!f.trailerNumber);
+  html += row('High Limit', f.highLimit ? f.highLimit + ' gal' : null, !!f.highLimit);
+  if (f.notes) html += row('Notes', f.notes, false);
+  html += '</div>';
+  html += '<button onclick="applyParsedDispatch()" style="width:100%;padding:14px;background:#B35A00;color:#fff;border:1px solid #FF8200;border-radius:8px;font-size:16px;font-weight:700;cursor:pointer;margin-top:12px;letter-spacing:1px;">✓ FILL FORM</button>';
+  document.getElementById('pasteDispatchResult').innerHTML = html;
+}
+
+function applyParsedDispatch(){
+  const f = lastParsedDispatch; if (!f) return;
+  hyNewTripIf(f.pickupNumber);
+  if (f.pickupDate) document.getElementById('td').value = f.pickupDate;
+  if (f.pickupNumber){ document.getElementById('pki').value = f.pickupNumber; upPk(); }
+  const matchCustomer = window.NickeyBolScan ? NickeyBolScan.matchCustomer(f.customer, customers, '') : null;
+  const pickedCustomer = matchCustomer ? matchCustomer.name : ndAddScannedCustomer(f.customer, '');
+  if (pickedCustomer){ document.getElementById('customerSelect').value = pickedCustomer; loadCustomerData(); }
+  if (f.basePay && parseFloat(f.basePay) > 0) document.getElementById('bpay').value = parseFloat(f.basePay).toFixed(2);
+  if (f.highLimit && parseFloat(f.highLimit) > 0){ document.getElementById('thl').value = f.highLimit; updateWarning(); }
+  if (f.trailerNumber) ndTrailerFromPaper(f.trailerNumber);
+  if (f.notes){ const n = document.getElementById('nts'); if (n) n.value = f.notes; }
+  closePasteDispatch();
+  hyGo('home');
+  if (typeof saveFormState === 'function') saveFormState();
+  var saved = persistTripFromCurrentForm({ source: 'paste-dispatch', matchExisting: true });
+  if (!saved.ok) alert('Form filled, but the trip could not be saved.\n\n' + (saved.error || 'Storage write failed.'));
+  else if (window.NickeyPersist) NickeyPersist.showToast('Dispatch filled and saved — see Saved Records', false);
+  window.scrollTo(0,0);
+}
+
+// ── BOL scanner (Gemini multimodal — same key / model as Paste Dispatch) ────
+var bolCamStream = null;
+var bolCamTrack = null;
+var bolZoomSupport = { mode: 'css', min: 1, max: 3, step: 0.25 };
+var bolZoomValue = 1;
+var bolCapturedDataUrl = null;
+
+function setBolCamStatus(msg, kind) {
+  var el = document.getElementById('bolCamStatus');
+  if (!el) return;
+  el.style.display = msg ? 'block' : 'none';
+  el.textContent = msg || '';
+  el.style.color = kind === 'err' ? '#B3261E' : (kind === 'ok' ? '#1E7B34' : '#6B625A');
+  el.style.borderColor = kind === 'err' ? '#cc0000' : '#F2C796';
+}
+
+function stopBolCamera() {
+  if (window.NickeyBolScan) NickeyBolScan.stopStream(bolCamStream);
+  bolCamStream = null;
+  bolCamTrack = null;
+  var video = document.getElementById('bolCamVideo');
+  if (video) {
+    video.srcObject = null;
+    if (window.NickeyBolScan) NickeyBolScan.applyCssZoom(video, 1);
+  }
+}
+
+function showBolLiveActions() {
+  var live = document.getElementById('bolCamLiveActions');
+  var shot = document.getElementById('bolCamShotActions');
+  var preview = document.getElementById('bolCamPreview');
+  var video = document.getElementById('bolCamVideo');
+  if (live) live.style.display = 'flex';
+  if (shot) shot.style.display = 'none';
+  if (preview) preview.style.display = 'none';
+  if (video) video.style.visibility = 'visible';
+}
+
+function showBolShotActions(dataUrl) {
+  var live = document.getElementById('bolCamLiveActions');
+  var shot = document.getElementById('bolCamShotActions');
+  var preview = document.getElementById('bolCamPreview');
+  var video = document.getElementById('bolCamVideo');
+  if (live) live.style.display = 'none';
+  if (shot) shot.style.display = 'flex';
+  if (preview) {
+    preview.src = dataUrl;
+    preview.style.display = 'block';
+  }
+  if (video) video.style.visibility = 'hidden';
+}
+
+async function applyBolZoom() {
+  if (!window.NickeyBolScan) return;
+  bolZoomValue = NickeyBolScan.clampZoom(bolZoomSupport, bolZoomValue);
+  var video = document.getElementById('bolCamVideo');
+  var label = document.getElementById('bolCamZoomLabel');
+  if (bolZoomSupport.mode === 'hardware' && bolCamTrack) {
+    var ok = await NickeyBolScan.applyTrackZoom(bolCamTrack, bolZoomValue);
+    if (!ok) {
+      bolZoomSupport = { mode: 'css', min: 1, max: 3, step: 0.25 };
+      bolZoomValue = NickeyBolScan.clampZoom(bolZoomSupport, Math.max(1, bolZoomValue));
+    }
+  }
+  if (bolZoomSupport.mode === 'css') NickeyBolScan.applyCssZoom(video, bolZoomValue);
+  else NickeyBolScan.applyCssZoom(video, 1);
+  if (label) {
+    label.textContent = (bolZoomSupport.mode === 'hardware' ? 'Zoom ' : 'Zoom ') +
+      bolZoomValue.toFixed(1) + '×';
+  }
+}
+
+function bolZoomIn() {
+  bolZoomValue += bolZoomSupport.step || 0.25;
+  applyBolZoom();
+}
+function bolZoomOut() {
+  bolZoomValue -= bolZoomSupport.step || 0.25;
+  applyBolZoom();
+}
+
+async function startBolCamera() {
+  var stage = document.getElementById('bolCamStage');
+  var zoomRow = document.getElementById('bolCamZoomRow');
+  var captureBtn = document.getElementById('bolCaptureBtn');
+  if (stage) stage.style.display = 'block';
+  if (zoomRow) zoomRow.style.display = 'flex';
+  if (captureBtn) captureBtn.style.display = '';
+  stopBolCamera();
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    setBolCamStatus('This device has no camera API — use Gallery to pick a BOL photo.', 'err');
+    if (captureBtn) captureBtn.style.display = 'none';
+    return;
+  }
+  var constraints = [
+    { audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } } },
+    { audio: false, video: { facingMode: 'environment' } },
+    { audio: false, video: true }
+  ];
+  var lastErr = null;
+  for (var c = 0; c < constraints.length; c++) {
+    try {
+      bolCamStream = await navigator.mediaDevices.getUserMedia(constraints[c]);
+      lastErr = null;
+      break;
+    } catch (err) {
+      lastErr = err;
+    }
+  }
+  if (!bolCamStream) {
+    setBolCamStatus('Camera not available — use Gallery to pick a BOL photo.', 'err');
+    if (captureBtn) captureBtn.style.display = 'none';
+    return;
+  }
+  var video = document.getElementById('bolCamVideo');
+  if (video) {
+    video.srcObject = bolCamStream;
+    video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
+    video.muted = true;
+    try { await video.play(); } catch (e) { /* autoplay policies */ }
+  }
+  bolCamTrack = bolCamStream.getVideoTracks()[0] || null;
+  var caps = {};
+  try {
+    if (bolCamTrack && bolCamTrack.getCapabilities) caps = bolCamTrack.getCapabilities() || {};
+  } catch (e) { caps = {}; }
+  bolZoomSupport = window.NickeyBolScan
+    ? NickeyBolScan.resolveZoomSupport(caps)
+    : { mode: 'css', min: 1, max: 3, step: 0.25 };
+  bolZoomValue = bolZoomSupport.min;
+  await applyBolZoom();
+}
+
+function openBolScanner() {
+  bolCapturedDataUrl = null;
+  var ov = document.getElementById('bolScanOverlay');
+  if (ov) ov.style.display = 'flex';
+  showBolLiveActions();
+  var gallery = document.getElementById('bolGalleryInput');
+  if (gallery && !gallery._bolBound) {
+    gallery._bolBound = true;
+    gallery.addEventListener('change', function () {
+      var file = gallery.files && gallery.files[0];
+      if (!file || !window.NickeyBolScan) return;
+      NickeyBolScan.fileToDataUrl(file).then(function (url) {
+        bolCapturedDataUrl = url;
+        showBolShotActions(url);
+        setBolCamStatus('Photo loaded — tap Read BOL, or Retake.');
+      }).catch(function (err) {
+        setBolCamStatus((err && err.message) || 'Could not read that photo.', 'err');
+      });
+    });
+  }
+  if (!window.NickeyBolScan) {
+    setBolCamStatus('BOL scanner did not load. Check the network and reopen the app.', 'err');
+    return;
+  }
+  var key = NickeyBolScan.getGeminiKey();
+  if (!key) {
+    key = prompt(NickeyBolScan.MISSING_KEY_MESSAGE);
+    if (key && key.trim()) {
+      NickeyBolScan.setGeminiKey(key.trim());
+      setBolCamStatus('');
+    } else {
+      setBolCamStatus(NickeyBolScan.MISSING_KEY_MESSAGE, 'err');
+    }
+  } else {
+    setBolCamStatus('');
+  }
+  startBolCamera();
+}
+
+function closeBolScanner() {
+  stopBolCamera();
+  bolCapturedDataUrl = null;
+  var ov = document.getElementById('bolScanOverlay');
+  if (ov) ov.style.display = 'none';
+  var preview = document.getElementById('bolCamPreview');
+  if (preview) preview.removeAttribute('src');
+  showBolLiveActions();
+}
+
+function pickBolGallery() {
+  var input = document.getElementById('bolGalleryInput');
+  if (!input) return;
+  input.value = '';
+  input.click();
+}
+
+function captureBolFrame() {
+  var video = document.getElementById('bolCamVideo');
+  if (!window.NickeyBolScan) return;
+  try {
+    var cssZoom = bolZoomSupport.mode === 'css' ? bolZoomValue : 1;
+    bolCapturedDataUrl = NickeyBolScan.captureVideoFrame(video, cssZoom, 1600);
+    showBolShotActions(bolCapturedDataUrl);
+    setBolCamStatus('Captured — tap Read BOL, or Retake.');
+  } catch (err) {
+    setBolCamStatus((err && err.message) || 'Capture failed.', 'err');
+  }
+}
+
+function retakeBolPhoto() {
+  bolCapturedDataUrl = null;
+  showBolLiveActions();
+  setBolCamStatus('');
+  if (!bolCamStream) startBolCamera();
+}
+
+function closeBolReview() {
+  var ov = document.getElementById('bolReviewOverlay');
+  if (ov) ov.style.display = 'none';
+}
+
+function retakeBolFromReview() {
+  closeBolReview();
+  openBolScanner();
+}
+
+async function readBolPhoto() {
+  if (!window.NickeyBolScan) {
+    setBolCamStatus('BOL scanner did not load.', 'err');
+    return;
+  }
+  if (!bolCapturedDataUrl) {
+    setBolCamStatus('Capture or pick a photo first.', 'err');
+    return;
+  }
+  var key = NickeyBolScan.getGeminiKey();
+  if (!key) {
+    key = prompt(NickeyBolScan.MISSING_KEY_MESSAGE);
+    if (key && key.trim()) NickeyBolScan.setGeminiKey(key.trim());
+    key = NickeyBolScan.getGeminiKey();
+  }
+  if (!key) {
+    setBolCamStatus(NickeyBolScan.MISSING_KEY_MESSAGE, 'err');
+    return;
+  }
+  var btn = document.getElementById('bolReadBtn');
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ Reading…'; }
+  setBolCamStatus('Reading BOL with Gemini…');
+  try {
+    var parts = NickeyBolScan.dataUrlParts(bolCapturedDataUrl);
+    var fields = await NickeyBolScan.extractBolFromImage(parts.b64, parts.mime, key);
+    showBolReview(fields);
+  } catch (err) {
+    setBolCamStatus((err && err.message) || String(err), 'err');
+  }
+  if (btn) { btn.disabled = false; btn.textContent = 'Read BOL'; }
+}
+
+function showBolReview(fields) {
+  var typed = (document.getElementById('pki') || {}).value || '';
+  var body = document.getElementById('bolReviewBody');
+  if (!body || !window.NickeyBolScan) return;
+  body.innerHTML = NickeyBolScan.renderReviewHtml(fields, typed);
+  var pu = body.querySelector('[data-bol-key="pickupNumber"]');
+  if (pu) {
+    pu.addEventListener('input', function () {
+      NickeyBolScan.updateMismatchBanner(body, typed);
+    });
+  }
+  stopBolCamera();
+  var cam = document.getElementById('bolScanOverlay');
+  if (cam) cam.style.display = 'none';
+  var rev = document.getElementById('bolReviewOverlay');
+  if (rev) rev.style.display = 'flex';
+}
+
+function applyBolToForm() {
+  if (!window.NickeyBolScan) return;
+  var body = document.getElementById('bolReviewBody');
+  var f = NickeyBolScan.readReviewFields(body);
+  hyNewTripIf(f.pickupNumber);
+  var nts = document.getElementById('nts');
+  var patch = NickeyBolScan.formPatchFromBol(f, customers, nts ? nts.value : '');
+  if (patch.pickupDate) document.getElementById('td').value = patch.pickupDate;
+  else if (f.pickupDate) document.getElementById('td').value = f.pickupDate;
+  if (patch.pickupNumber) {
+    document.getElementById('pki').value = patch.pickupNumber;
+    upPk();
+  }
+  var bolCust = patch.customer || ndAddScannedCustomer(f.consignee, f.destCity);
+  if (bolCust) {
+    document.getElementById('customerSelect').value = bolCust;
+    loadCustomerData();
+  }
+  if (patch.tankerWeight) {
+    document.getElementById('tw').value = patch.tankerWeight;
+    if (typeof calcAndUpdate === 'function') calcAndUpdate();
+  }
+  // The trip is saved once, after the trailer is settled.
+  function finish() {
+    // Gallons depend on the trailer type, so work them out again now that it is set.
+    if (typeof calcAndUpdate === 'function') calcAndUpdate();
+    if (nts) nts.value = patch.notes;
+    closeBolReview();
+    closeBolScanner();
+    hyGo('home');
+    if (typeof saveFormState === 'function') saveFormState();
+    var saved = persistTripFromCurrentForm({ source: 'bol-scan', matchExisting: true });
+    if (!saved.ok) alert('BOL applied, but the trip could not be saved.\n\n' + (saved.error || 'Storage write failed.'));
+    else if (window.NickeyPersist) NickeyPersist.showToast('BOL applied and saved — see Saved Records', false);
+    window.scrollTo(0, 0);
+  }
+  if (f.trailerNumber) ndTrailerFromPaper(f.trailerNumber, finish);
+  else finish();
+}
+
+// Dates and clock buttons always use Central time (the terminal), wherever the phone is.
+function ctNow(){const p={};new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).forEach(x=>p[x.type]=x.value);return{date:p.year+"-"+p.month+"-"+p.day,time:p.hour+":"+p.minute}}
+function setTdy(){document.getElementById("td").value=ctNow().date}
+function setDateTimeNow(d,t){const n=ctNow();document.getElementById(d).value=n.date;document.getElementById(t).value=n.time}
+function upPk(){const v=document.getElementById('pki').value;const d=document.getElementById('pkd');if(!v){d.innerHTML='PICKUP #';return}if(v.length<=4)d.innerHTML='<span class="pr">'+v+'</span>';else d.innerHTML='<span class="pb">'+v.slice(0,v.length-4)+'</span><span class="pr">'+v.slice(-4)+'</span>'}
+function clearForm(){hyCloseMenu();if(editingRecordIdx!==-1){if(confirm("Exit edit mode and clear the form?")){editingRecordIdx=-1;document.getElementById("editBanner").classList.remove("active");clearAllFormFields();setTdy();hyGo('home');hyRefresh()}return}if(confirm(hyClearQuestion())){hyCloseTrip();clearAllFormFields();setTdy();hyGo('home');hyRefresh()}}
+function clearAllFormFields(){["pki","customerSelect","bpay","thl","tki","arrivalDate","arrivalTime","departureDate","departureTime","tw","atl","liveGauge","departureLoad","nts","odoIn","odoOut"].forEach(id=>{const e=document.getElementById(id);if(e)e.value=""});if(window.ndShowSite)ndShowSite();document.getElementById("pkd").innerHTML="PICKUP #";document.getElementById("ttval").textContent="— GAL TOTAL";document.getElementById("ttval").dataset.tankerGal="0";const b=document.getElementById("tankWarnBox");if(b){b.className="tankwarn-box";document.getElementById("tankStatusTxt").textContent="ENTER WEIGHT ABOVE"}updateRemaining();document.getElementById("reimbContainer").innerHTML="";updateReimbTotal();document.getElementById("fuelContainer").innerHTML="";addFuelEntry();localStorage.removeItem(FORM_STORAGE_KEY);calculateDetention();updateOdometerMiles()}
+function exportNickeyBackup(){
+  hyCloseMenu();
+  if (window.NickeyPersist && NickeyPersist.exportBackupDownload) NickeyPersist.exportBackupDownload();
+  else alert('Backup export is not available.');
+}
+function importNickeyBackup(){
+  hyCloseMenu();
+  if (window.NickeyPersist && NickeyPersist.pickImportFile) NickeyPersist.pickImportFile();
+  else alert('Backup import is not available.');
+}
+function restoreNickeyDriveBackup(){
+  hyCloseMenu();
+  if (window.NDSync && NDSync.openBackupRestore) NDSync.openBackupRestore();
+  else alert('Sign in to Cloud Sync to restore from Drive backups.');
+}
+function loadSavedRecords(){
+  if (window.NickeyPersist) {
+    var loaded = NickeyPersist.loadRecords();
+    savedRecords = loaded.records || [];
+    if (loaded.parseFailed && loaded.recovered) {
+      NickeyPersist.showToast('Recovered saved trips from backup after a storage read error', false);
+    }
+    return savedRecords;
+  }
+  const s = localStorage.getItem("nickeySavedRecords");
+  if (s) {
+    try {
+      savedRecords = JSON.parse(s);
+      savedRecords.forEach(r => {
+        if (!r.fuelEntries) r.fuelEntries = (r.fuel && (r.fuel.amount || r.fuel.station)) ? [r.fuel] : [];
+        if (r.actualPay === undefined) r.actualPay = null;
+        if (r.bookkeepingComplete === undefined) r.bookkeepingComplete = false;
+        if (!r.id) r.id = 'REC-' + r.timestamp;
+        if (r.odometerIn === undefined) r.odometerIn = '';
+        if (r.odometerOut === undefined) r.odometerOut = '';
+        if (r.miles === undefined) r.miles = 0;
+        if (r.costPerMile === undefined) r.costPerMile = 0;
+      });
+    } catch (e) { /* keep in-memory records rather than wiping */ }
+  }
+  return savedRecords;
+}
+function updateRemaining(){const tg=parseFloat(document.getElementById("ttval").dataset.tankerGal)||0;const a=parseFloat(document.getElementById("atl").value)||0;const l=document.getElementById("liveGauge").value;const b=document.getElementById("remainingBox");const v=document.getElementById("remainingValue");const sub=document.getElementById("remainingSub");if(tg===0||l===""||isNaN(parseFloat(l))){b.className="remaining-box";v.textContent="—";sub.textContent="Enter tanker weight, arrival level, and live gauge";return}const rem=tg-(parseFloat(l)-a);if(rem<0){b.className="remaining-box empty";v.textContent="0";sub.textContent="Tank is empty"}else if(rem<500){b.className="remaining-box low";v.textContent=rem.toFixed(1);sub.textContent="Low fuel warning"}else{b.className="remaining-box";v.textContent=rem.toFixed(1);sub.textContent="Fuel remaining"}}
+
+// === PAY ANALYZER FUNCTIONS ===
+function rosaBaselineApi() {
+  return window.NickeyRosaBaseline || null;
+}
+
+function currentRosaBaseline() {
+  var api = rosaBaselineApi();
+  if (!api) return { amount: null, label: '', kind: '' };
+  return api.read();
+}
+
+function paintCompareBox(box, textEl, estimate, customer) {
+  /* V 9.6: baseline compare UI removed from the form */
+}
+
+function refreshBaselineBanner() {
+  /* V 9.6: gold baseline card removed */
+}
+
+function refreshPayCompare() {
+  /* V 9.6: Est-vs line haul box removed */
+}
+
+function refreshAllBaselineUI() {
+  var ov = document.getElementById('savedRecordsOverlay');
+  if (ov && ov.style.display === 'flex') renderSavedRecordsBody();
+  var pa = document.getElementById('payAnalyzerOverlay');
+  if (pa && pa.style.display === 'flex' && typeof updatePayAnalyzer === 'function') updatePayAnalyzer();
+}
+
+function savedRecordBaselineHtml(r) {
+  return '';
+}
+
+function hydrateBaselineForDrive() {
+  var api = rosaBaselineApi();
+  if (!api || !api.hasAmount(api.read())) return;
+  api.write(api.read());
+}
+
+function openPayAnalyzer() {
+  hyCloseMenu();
+  const overlay = document.getElementById("payAnalyzerOverlay");
+  overlay.style.display = "flex";
+
+  const basePay = parseFloat(document.getElementById("bpay").value) || 0;
+  document.getElementById("paBasePay").textContent = "$" + basePay.toFixed(2);
+
+  const paSelect = document.getElementById("paCustomer");
+  paSelect.innerHTML = '<option value="">— Select Customer —</option>';
+  customers.forEach(c => {
+    const opt = document.createElement("option");
+    opt.value = c.name;
+    opt.textContent = c.name;
+    paSelect.appendChild(opt);
+  });
+
+  const currentCustomer = document.getElementById("customerSelect").value;
+  if (currentCustomer) paSelect.value = currentCustomer;
+
+  const odoMiles = calcTripMiles();
+  document.getElementById("paMiles").value = odoMiles > 0 ? odoMiles : "";
+  document.getElementById("paCentsPerMile").textContent = "—";
+
+  document.getElementById("paMiles").oninput = updatePayAnalyzer;
+  updatePayAnalyzer();
+}
+
+function closePayAnalyzer() {
+  document.getElementById("payAnalyzerOverlay").style.display = "none";
+}
+
+function updatePayAnalyzer() {
+  const basePay = parseFloat(document.getElementById("paBasePay").textContent.replace("$","")) || 0;
+  const miles = parseFloat(document.getElementById("paMiles").value) || 0;
+  const resultEl = document.getElementById("paCentsPerMile");
+  const resultBox = document.querySelector("#payAnalyzerOverlay .pay-result-box");
+  const hint = document.getElementById("paMilesHint");
+  const paCust = document.getElementById("paCustomer");
+  if (hint) {
+    const odo = calcTripMiles();
+    hint.textContent = (odo > 0 && miles === odo) ? "  •  from odometer" : "";
+  }
+  if (miles <= 0) {
+    resultEl.textContent = "—";
+    resultEl.style.color = "#1E7B34";
+    if (resultBox) { resultBox.style.background = "#E6F4E9"; resultBox.style.borderColor = "#1E7B34"; }
+    return;
+  }
+  const dollarsPerMile = basePay / miles;
+  resultEl.textContent = "$" + dollarsPerMile.toFixed(2);
+  if (dollarsPerMile >= 2.00) {
+    resultEl.style.color = "#1E7B34";
+    if (resultBox) { resultBox.style.background = "#E6F4E9"; resultBox.style.borderColor = "#1E7B34"; }
+  } else if (dollarsPerMile >= 1.25) {
+    resultEl.style.color = "#B35A00";
+    if (resultBox) { resultBox.style.background = "#FFF3E6"; resultBox.style.borderColor = "#FF8200"; }
+  } else {
+    resultEl.style.color = "#B3261E";
+    if (resultBox) { resultBox.style.background = "#FDE7E5"; resultBox.style.borderColor = "#cc0000"; }
+  }
+}
+
+
+// Render customer list with address editing
+function renderCustomerList() {
+  const container = document.getElementById("customerList");
+  container.innerHTML = "";
+  customers.sort((a, b) => String(a.name).localeCompare(String(b.name), 'en', { sensitivity: 'base' }));
+  customers.forEach((c, index) => {
+    const div = document.createElement("div");
+    div.style.cssText = "background:#FFF8F0;border:1px solid #F2C796;border-radius:8px;padding:12px;margin-bottom:10px;";
+    div.innerHTML = `
+      <div style="font-weight:700;color:#B35A00;">${c.name}</div>
+      <div style="margin:8px 0;">
+        <label style="font-size:12px;color:#6B625A;">Base Pay</label>
+        <input type="number" step="0.01" value="${c.pay}" style="width:100%;padding:8px;border-radius:6px;border:1px solid #F2C796;background:#FFF8F0;color:#24201C;" onchange="updateCustomerField(${index}, 'pay', this.value)">
+      </div>
+      ${ndPayNote(c, index)}
+      <div style="margin:8px 0;">
+        <label style="font-size:12px;color:#6B625A;">High Limit (gallons)</label>
+        <input type="number" value="${c.limit}" style="width:100%;padding:8px;border-radius:6px;border:1px solid #F2C796;background:#FFF8F0;color:#24201C;" onchange="updateCustomerField(${index}, 'limit', this.value)">
+      </div>
+      <div>
+        <label style="font-size:12px;color:#6B625A;">Address (for reference)</label>
+        <input type="text" value="${c.address || ''}" placeholder="123 Main St, City, State" style="width:100%;padding:8px;border-radius:6px;border:1px solid #F2C796;background:#FFF8F0;color:#24201C;" onchange="updateCustomerField(${index}, 'address', this.value)">
+      </div>
+    `;
+    container.appendChild(div);
+  });
+}
+
+/* The pay-sheet number, or the number it replaced, whenever it differs from the box. */
+function ndPayNote(c, index) {
+  const money = v => '$' + Number(v).toFixed(2);
+  const pay = Number(c.pay) || 0;
+  let field = '', text = '';
+  if (Number(c.sheetPay) > 0 && Number(c.sheetPay) !== pay) { field = 'sheetPay'; text = 'Pay sheets: ' + money(c.sheetPay); }
+  else if (Number(c.wasPay) > 0 && Number(c.wasPay) !== pay) { field = 'wasPay'; text = 'Before the pay sheet update: ' + money(c.wasPay); }
+  if (!field) return '';
+  return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:#6B625A;">' +
+    '<span>' + text + '</span><button type="button" onclick="ndUsePay(' + index + ',\'' + field + '\')" style="background:#B35A00;color:#fff;border:none;border-radius:6px;padding:8px 12px;">Use this</button></div>';
+}
+function ndUsePay(index, field) {
+  const c = customers[index];
+  c.pay = Number(c[field]) || 0;
+  c.wasPay = 0;
+  c.updatedAt = new Date().toISOString();
+  ndSaveCustomers(customers);
+  populateCustomerDropdown();
+  renderCustomerList();
+}
+
+/* A new tank: a limit typed on the trip form is kept for that customer once the driver says so. */
+function ndKeepLimit() {
+  if (editingRecordIdx !== -1) return;
+  const name = document.getElementById("customerSelect").value;
+  const index = customers.findIndex(x => x.name === name);
+  const value = parseFloat(document.getElementById("thl").value);
+  if (index < 0 || !(value > 0) || value === (Number(customers[index].limit) || 0)) return;
+  if (!confirm("Save " + value + " gallons as the high limit for " + name + " from now on?\n\nCancel uses it for this trip only.")) return;
+  updateCustomerField(index, "limit", value);
+}
+
+function updateCustomerField(index, field, value) {
+  if (field === "pay" || field === "limit") {
+    customers[index][field] = parseFloat(value) || 0;
+  } else {
+    customers[index][field] = value;
+  }
+  if (field === "limit") customers[index].limitCleared = !(customers[index].limit > 0);
+  customers[index].updatedAt = new Date().toISOString();
+  ndSaveCustomers(customers);
+  populateCustomerDropdown();
+  if (window.ndShowSite) ndShowSite();
+}
+
+function renderTrailerList() {
+  const container = document.getElementById("trailerList");
+  if (!container) return;
+  container.innerHTML = "";
+  if (!allTrailers.length) {
+    container.innerHTML = '<div style="color:#6B625A;text-align:center;padding:20px;font-size:14px;">No trailers saved yet.</div>';
+    return;
+  }
+  allTrailers = ndTidyTrailers(allTrailers);
+  let group = null, grid = null;
+  allTrailers.forEach((name, index) => {
+    const g = ndTrailerGroup(name);
+    if (g !== group) {
+      group = g;
+      const head = document.createElement("div");
+      head.style.cssText = "font-family:Rajdhani,sans-serif;font-weight:700;font-size:18px;letter-spacing:2px;color:#6B625A;border-bottom:1px solid #F2C796;padding:6px 0 4px;margin-bottom:8px;";
+      head.textContent = (g === 'ISO' ? 'ISO TANKS' : g.toUpperCase()) + ' (' + allTrailers.filter(n => ndTrailerGroup(n) === g).length + ')';
+      grid = document.createElement("div");
+      grid.style.cssText = "display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px;";
+      container.appendChild(head);
+      container.appendChild(grid);
+    }
+    const div = document.createElement("div");
+    div.style.cssText = "background:#FFF8F0;border:1px solid #F2C796;border-radius:8px;padding:6px 6px 6px 12px;display:flex;justify-content:space-between;align-items:center;gap:6px;";
+    div.innerHTML =
+      '<div style="font-weight:700;color:#B35A00;font-size:16px;">'+escHtml(name)+'</div>'+
+      '<button type="button" aria-label="Remove '+escHtml(name)+'" onclick="deleteTrailer('+index+')" style="background:none;color:#B3261E;border:1px solid #B3261E;border-radius:6px;padding:6px 10px;cursor:pointer;font-size:14px;">✕</button>';
+    grid.appendChild(div);
+  });
+}
+
+/* loadSavedCustomers() replaced by ndLoadCustomers() in nickey-shared.js */
+
+function calcTripMiles() {
+  var innEl = document.getElementById('odoIn');
+  var outEl = document.getElementById('odoOut');
+  var inn = innEl ? innEl.value : '';
+  var out = outEl ? outEl.value : '';
+  if (window.NickeyRosa) return NickeyRosa.milesFromOdo(inn, out);
+  var a = parseFloat(inn) || 0, b = parseFloat(out) || 0;
+  if (a <= 0 || b <= 0 || b < a) return 0;
+  return Math.round((b - a) * 10) / 10;
+}
+function calcTripCostPerMile() {
+  var pay = parseFloat(document.getElementById('bpay') && document.getElementById('bpay').value) || 0;
+  var miles = calcTripMiles();
+  if (window.NickeyRosa) return NickeyRosa.costPerMile(pay, miles);
+  return miles > 0 ? Math.round((pay / miles) * 100) / 100 : 0;
+}
+function updateOdometerMiles() {
+  var miles = calcTripMiles();
+  var cpm = calcTripCostPerMile();
+  var milesEl = document.getElementById('odoMilesDisp');
+  var cpmEl = document.getElementById('odoCpmDisp');
+  if (milesEl) milesEl.textContent = miles > 0 ? miles.toFixed(1) : '—';
+  if (cpmEl) cpmEl.textContent = miles > 0 ? '$' + cpm.toFixed(2) : '—';
+  var paOpen = document.getElementById('payAnalyzerOverlay');
+  if (paOpen && paOpen.style.display === 'flex') {
+    var paMiles = document.getElementById('paMiles');
+    if (paMiles && miles > 0) paMiles.value = miles;
+    if (typeof updatePayAnalyzer === 'function') updatePayAnalyzer();
+  }
+  refreshPayCompare();
+}
+
+function collectCurrentTripForRosa() {
+  var reimb = [];
+  var ai = document.querySelectorAll('#reimbContainer input[type="number"]');
+  var di = document.querySelectorAll('#reimbContainer input[type="text"]');
+  for (var i = 0; i < ai.length; i++) {
+    if (ai[i].value) reimb.push({ desc: di[i] ? di[i].value : '', amount: parseFloat(ai[i].value) || 0 });
+  }
+  var custName = document.getElementById('customerSelect').value;
+  var cust = (typeof customers !== 'undefined' ? customers : []).find(function (c) { return c.name === custName; });
+  var recId = (editingRecordIdx !== -1 && savedRecords[editingRecordIdx]) ? savedRecords[editingRecordIdx].id : '';
+  return {
+    id: recId,
+    driverName: currentDriver || (typeof ndGetDriver === 'function' ? ndGetDriver() : ''),
+    date: document.getElementById('td').value,
+    pickup: document.getElementById('pki').value,
+    customer: custName,
+    customerAddress: cust && cust.address ? cust.address : '',
+    basePay: parseFloat(document.getElementById('bpay').value) || 0,
+    trailer: document.getElementById('tki').value,
+    notes: document.getElementById('nts').value,
+    arrivalDate: document.getElementById('arrivalDate').value,
+    arrivalTime: document.getElementById('arrivalTime').value,
+    departureDate: document.getElementById('departureDate').value,
+    departureTime: document.getElementById('departureTime').value,
+    reimbursements: reimb,
+    odometerIn: document.getElementById('odoIn') ? document.getElementById('odoIn').value : '',
+    odometerOut: document.getElementById('odoOut') ? document.getElementById('odoOut').value : '',
+    miles: calcTripMiles()
+  };
+}
+
+function stampRosaPushed(pickup, when, recordId) {
+  loadSavedRecords();
+  var pu = String(pickup || '').replace(/\D/g, '');
+  var stamped = false;
+  var i, r;
+  for (i = 0; i < savedRecords.length; i++) {
+    r = savedRecords[i];
+    if (!r) continue;
+    if (recordId && r.id === recordId) {
+      r.rosaPushedAt = when;
+      stamped = true;
+      continue;
+    }
+    if (!recordId && pu && String(r.pickup || '').replace(/\D/g, '') === pu) {
+      r.rosaPushedAt = when;
+      stamped = true;
+    }
+  }
+  if (stamped) {
+    var wr = window.NickeyPersist
+      ? NickeyPersist.writeRecords(savedRecords)
+      : (function () {
+          try {
+            localStorage.setItem('nickeySavedRecords', JSON.stringify(savedRecords));
+            return { ok: true };
+          } catch (e) { return { ok: false, error: e.message }; }
+        })();
+    if (wr.ok && wr.records) savedRecords = wr.records;
+  }
+}
+
+function pushCurrentTripToRosa(opts) {
+  opts = opts || {};
+  saveFormState();
+  if (!window.NickeyRosa) {
+    if (!opts.silent) alert('Rosa push is not loaded yet. Check the network and reopen the app.');
+    return Promise.resolve({ skipped: true, reason: 'no-module' });
+  }
+  if (!NickeyRosa.isConfigured()) {
+    if (!opts.silent) alert('Paste the Firebase config in Settings → Rosa first.');
+    return Promise.resolve({ skipped: true, reason: 'no-config' });
+  }
+  var src = collectCurrentTripForRosa();
+  var now = new Date().toISOString();
+  var doc = NickeyRosa.buildTripDoc(src, now);
+  return Promise.resolve()
+    .then(function () { return NickeyRosa.pushTrip(doc); })
+    .then(function (id) {
+      stampRosaPushed(doc.pickup, now, src.id);
+      return { ok: true, id: id, doc: doc };
+    })
+    .catch(function (err) {
+      var msg = (err && err.message) ? err.message : String(err);
+      console.error('[NickeyRosa] push failed', err);
+      if (!opts.silent) alert('Push to Rosa failed: ' + msg);
+      return { ok: false, error: msg };
+    });
+}
+
+function pushToRosaManual() {
+  var menu = document.getElementById('menuOverlay');
+  if (menu && menu.style.display === 'flex') toggleMenu();
+  pushCurrentTripToRosa({ silent: false }).then(function (res) {
+    if (res && res.ok) {
+      alert('Pushed to Rosa' + (res.id ? ' (trip ' + res.id + ')' : '') + '.');
+    }
+  });
+}
+
+function setRosaStatus(msg, ok) {
+  var el = document.getElementById('rosaStatus');
+  if (!el) return;
+  el.textContent = msg || '';
+  el.style.color = ok === false ? '#B3261E' : (ok ? '#1E7B34' : '#6B625A');
+}
+
+function hydrateRosaSettings() {
+  if (!window.NickeyRosa) {
+    setRosaStatus('Rosa module not loaded yet. Wait a moment and reopen this tab.', false);
+    return;
+  }
+  var cfg = NickeyRosa.loadConfig();
+  var ta = document.getElementById('rosaFirebaseConfig');
+  if (ta) ta.value = JSON.stringify(cfg, null, 2);
+  var emailEl = document.getElementById('rosaAuthEmail');
+  if (emailEl) {
+    try { emailEl.value = localStorage.getItem(NickeyRosa.EMAIL_KEY) || ''; } catch (e) {}
+  }
+  var user = NickeyRosa.currentUser();
+  if (user && user.email) setRosaStatus('Signed in as ' + user.email, true);
+  else if (NickeyRosa.isConfigured()) setRosaStatus('Config saved. Sign in with email / password (not Google).', true);
+  else setRosaStatus('Placeholder config — paste the real Firebase web config, then sign in.', false);
+}
+
+function saveRosaConfigFromForm() {
+  if (!window.NickeyRosa) { alert('Rosa module not loaded.'); return; }
+  var ta = document.getElementById('rosaFirebaseConfig');
+  try {
+    var cfg = NickeyRosa.parseConfigPaste(ta ? ta.value : '');
+    NickeyRosa.saveConfig(cfg);
+    if (ta) ta.value = JSON.stringify(cfg, null, 2);
+    var ready = NickeyRosa.isConfigured();
+    var msg = ready ? 'Config saved on this phone.' : 'That still looks like a placeholder. Paste the real keys.';
+    if (ready && window.firebase && firebase.apps && firebase.apps.length) {
+      msg = 'Config saved. Reload the app if you changed projects.';
+    }
+    setRosaStatus(msg, ready);
+  } catch (err) {
+    setRosaStatus((err && err.message) || String(err), false);
+  }
+}
+
+function signInRosaFromForm() {
+  if (!window.NickeyRosa) { alert('Rosa module not loaded.'); return; }
+  var email = (document.getElementById('rosaAuthEmail') || {}).value || '';
+  var password = (document.getElementById('rosaAuthPassword') || {}).value || '';
+  if (!email.trim() || !password) {
+    setRosaStatus('Enter email and password.', false);
+    return;
+  }
+  setRosaStatus('Signing in…');
+  NickeyRosa.signIn(email.trim(), password).then(function (cred) {
+    var who = cred && cred.user && cred.user.email ? cred.user.email : email;
+    setRosaStatus('Signed in as ' + who, true);
+    var pw = document.getElementById('rosaAuthPassword');
+    if (pw) pw.value = '';
+  }).catch(function (err) {
+    setRosaStatus((err && err.message) || String(err), false);
+  });
+}
+
+function signOutRosa() {
+  if (!window.NickeyRosa) return;
+  NickeyRosa.signOut().then(function () {
+    setRosaStatus('Signed out.', true);
+  }).catch(function (err) {
+    setRosaStatus((err && err.message) || String(err), false);
+  });
+}
+
+// === EMAIL FUNCTION ===
+function sendEmail(textOnly) {
+  hyCloseMenu();
+  saveFormState();
+
+  let state = {};
+  try {
+    const saved = localStorage.getItem('nickeyDispatchFormState');
+    if (saved) state = JSON.parse(saved);
+  } catch(e){}
+
+  const driver = localStorage.getItem('currentDriver') || 'Unknown Driver';
+  const date = new Date().toLocaleDateString('en-US', { timeZone: 'America/Chicago', month: 'long', day: 'numeric', year: 'numeric' });
+
+  let body = `NICKEY DISPATCH REPORT\n`;
+  body += `──────────────────────\n\n`;
+
+  body += `DRIVER:     ${driver}\n`;
+  body += `DATE:       ${date}\n`;
+  body += `PICKUP #:   ${state.pki || '—'}\n`;
+  body += `TRAILER:    ${state.tki || '—'}\n`;
+  body += `CUSTOMER:   ${state.customerSelect || '—'}\n`;
+
+  // === AMOUNTS OWED ===
+  let owedLines = [];
+  let totalOwed = 0;
+
+  // Detention (read from saved state, not DOM, so it works even if page scrolled)
+  const arrDate = state.arrivalDate;
+  const arrTime = state.arrivalTime;
+  const depDate = state.departureDate;
+  const depTime = state.departureTime;
+
+  if (arrDate && arrTime && depDate && depTime) {
+    const arrival = new Date(`${arrDate}T${arrTime}`);
+    const departure = new Date(`${depDate}T${depTime}`);
+    if (departure >= arrival) {
+      const diffMs = departure - arrival;
+      const totalHours = diffMs / (1000 * 60 * 60);
+      if (totalHours > 2) {
+        const billable = totalHours - 2;
+        const charge = billable * 75;
+        const hrs = Math.floor(diffMs / (1000*60*60));
+        const mins = Math.floor((diffMs % (1000*60*60)) / (1000*60));
+        owedLines.push(`  DETENTION: ${hrs}h ${mins}m on site`);
+        owedLines.push(`  Billable hours: ${billable.toFixed(2)} hrs × $75 = $${charge.toFixed(2)}`);
+        totalOwed += charge;
+      }
+    }
+  }
+
+  // Reimbursements
+  const validReimbs = (state.reimbursements || []).filter(r => r.desc || parseFloat(r.amt) > 0);
+  if (validReimbs.length > 0) {
+    if (owedLines.length > 0) owedLines.push('');
+    owedLines.push('  REIMBURSEMENTS:');
+    validReimbs.forEach(r => {
+      const amt = parseFloat(r.amt) || 0;
+      totalOwed += amt;
+      owedLines.push(`    ${(r.desc || 'Item').padEnd(28)} $${amt.toFixed(2)}`);
+    });
+  }
+
+  if (owedLines.length > 0) {
+    body += `\n`;
+    body += `!!! ─── AMOUNTS OWED ─── !!!\n`;
+    body += owedLines.join('\n') + '\n';
+    body += `  ─────────────────────────────────\n`;
+    body += `  *** TOTAL OWED: $${totalOwed.toFixed(2)} ***\n`;
+    body += `!!! ─────────────────────────── !!!\n`;
+  }
+
+  // === INSPECTION(S) ===
+  // Prefer inspections attached to the current dispatch (pre + post separately)
+  const inspections = [];
+  if (state.preInspection) inspections.push(state.preInspection);
+  if (state.postInspection) inspections.push(state.postInspection);
+  // Fallback: latest saved inspection
+  if (inspections.length === 0 && !textOnly) {
+    try {
+      const latest = localStorage.getItem('nickeyLatestInspection');
+      if (latest) { const p = JSON.parse(latest); if (p) inspections.push(p); }
+    } catch(e){}
+  }
+
+  const ITEM_LABELS = [
+    "Marker Lights","Placards","Load Securement","Bill of Lading / Paperwork",
+    "ABS","Landing Gear","Tires","Hatches & Cabinets Secure",
+    "Lug Nuts","License Plate","Fifth Wheel Coupler Bolts"
+  ];
+
+  inspections.forEach(insp => {
+    if (!insp) return;
+    const hasData = Object.keys(insp.items || {}).length > 0 || insp.remarks || insp.gasLevel;
+    if (!hasData) return;
+    body += `\n`;
+    body += `TRAILER INSPECTION — ${(insp.type || 'pre').toUpperCase()}-TRIP\n`;
+    body += `─────────────────────────────\n`;
+    if (insp.items) {
+      Object.keys(insp.items).forEach(key => {
+        const idx = parseInt(key.replace('item-', ''), 10);
+        const label = ITEM_LABELS[idx] || key;
+        const isSafe = insp.items[key] === 'safe';
+        body += `  ${isSafe ? '✅' : '⚠️'} ${label.padEnd(32)} ${isSafe ? 'SAFE' : '! CONCERN'}\n`;
+      });
+    }
+    if (insp.gasLevel) body += `\n  REEFER TANK: ${insp.gasLevel}\n`;
+    if (insp.liveGauge) body += `  LIVE GAUGE:  ${insp.liveGauge} gallons\n`;
+    if (insp.remarks) body += `\n  REMARKS:\n  ${insp.remarks}\n`;
+  });
+
+  body += `\n\nSent from Haul Yeah`;
+
+  const subject = `Dispatch Report - ${state.tki || 'Trailer'} - ${date}`;
+
+  const dispatchEmail = ndGetContactEmail('dispatch', '');
+  if (textOnly) { pushCurrentTripToRosa({ silent: true }); return { subject: subject, body: body }; }
+  const mailUrl = `mailto:${dispatchEmail}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+  var opened = false;
+  function openMail() {
+    if (opened) return;
+    opened = true;
+    window.location.href = mailUrl;
+  }
+  pushCurrentTripToRosa({ silent: true }).then(openMail, openMail);
+  setTimeout(openMail, 4000);
+}
+
+// ── Install Prompt ────────────────────────────────────────────────────────────
+var _ndInstallPrompt = null;
+window.addEventListener('beforeinstallprompt', function(e) {
+  e.preventDefault();
+  _ndInstallPrompt = e;
+  ndShowInstallBtn();
+});
+window.addEventListener('appinstalled', function() {
+  _ndInstallPrompt = null;
+  var btn = document.getElementById('ndInstallBtn');
+  if (btn) btn.remove();
+});
+function ndShowInstallBtn() {
+  return; // the menu has its own install rows
+  if (document.getElementById('ndInstallBtn') || !_ndInstallPrompt) return;
+  var menu = document.querySelector('#menuOverlay .menu');
+  if (!menu) return;
+  var btn = document.createElement('div');
+  btn.id = 'ndInstallBtn';
+  btn.className = 'menu-item';
+  btn.style.cssText = 'background:linear-gradient(135deg,#E6F4E9,#E6F4E9);color:#1E7B34;border:1px solid #1E7B34;cursor:pointer;';
+  btn.innerHTML = '📲 Install App<span style="font-size:11px;color:#1E7B34;display:block;margin-top:3px;font-weight:400;">Use offline, loads instantly</span>';
+  btn.addEventListener('click', function() {
+    if (!_ndInstallPrompt) return;
+    _ndInstallPrompt.prompt();
+    _ndInstallPrompt.userChoice.then(function(result) {
+      if (result.outcome === 'accepted') {
+        _ndInstallPrompt = null;
+        btn.remove();
+      }
+      toggleMenu();
+    });
+  });
+  menu.appendChild(btn);
+}
+
+// Final setup
+setupDriverName();
+populateCustomerDropdown();
+populateTrailerDropdown();
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+loadSavedRecords();
+if (window.NickeyPersist) {
+  NickeyPersist.hydrateFromIndexedDB(function (result) {
+    if (result && result.records) savedRecords = result.records;
+    reloadHamburgerLists();
+    var ov = document.getElementById('savedRecordsOverlay');
+    if (ov && ov.style.display === 'flex') renderSavedRecordsBody();
+  });
+}
+setTdy();
+addFuelEntry();
+setupFormPersistence();
+hydrateBaselineForDrive();
+refreshAllBaselineUI();
+window.addEventListener('pageshow', function () { loadSavedRecords(); reloadHamburgerLists(); refreshAllBaselineUI(); });
+document.addEventListener('ndsync:pulled', function () { loadSavedRecords(); reloadHamburgerLists(); refreshAllBaselineUI(); });
+document.addEventListener('nickeybot:pulled', function () { loadSavedRecords(); });
+window.addEventListener('storage', function (ev) {
+  if (ev && ev.key && ev.key !== 'nickeyRosa.baseline' && ev.key !== 'ndsync_ts_nickeyRosa.baseline') return;
+  refreshAllBaselineUI();
+});
+window.addEventListener('focus', function () { refreshAllBaselineUI(); });
+
+// Voice inputs — static fields
+ndAttachVoiceInput('pki', { numericOnly: true, trailingHost: 'pkTrailing' });
+['bpay','thl','tw','atl','liveGauge','departureLoad','odoIn','odoOut'].forEach(function(id){ ndAttachVoiceInput(id, {numericOnly:true}); });
+ndAttachVoiceInput('nts');
+
+renderCustomSDSCards();
+hyStart();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('./sw.js', typeof ndSwRegisterOpts === 'function' ? ndSwRegisterOpts() : {scope: './', updateViaCache: 'none'})
+      .then(function(reg) {
+        console.log('[SW] Registered, scope:', reg.scope);
+        if (typeof ndWatchServiceWorker === 'function') ndWatchServiceWorker(reg);
+      }).catch(function(err) { console.warn('[SW] Registration failed:', err); });
+  });
+}
+</script>
+</body>
+</html>

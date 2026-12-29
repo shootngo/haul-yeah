@@ -1,0 +1,1231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script src="hy-store.js"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1.0,maximum-scale=1.0,user-scalable=no">
+<title>Site Observation Checklist - Nickey Dispatch</title>
+<meta name="theme-color" content="#FF8200">
+<link rel="icon" href="favicon.ico" sizes="48x48">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512-2.png">
+<link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="stylesheet" href="nickey-shared.css">
+<style>
+body{font-family:'Barlow',sans-serif;background:#fff;color:#111;min-height:100vh;font-size:16px;line-height:1.4;padding-bottom:132px}
+.hdr{background:#fff}
+.paper-wrap{padding:10px 8px 16px}
+.dispatch-note{margin:0 8px 8px;background:#FFF3E6;border:1px solid #FF8200;border-radius:8px;padding:10px 12px;color:#8A5A00;font-size:13px;line-height:1.35}
+.dispatch-note strong{color:#B35A00}
+.paper{background:#fff;color:#111;border:1.5px solid #F2C796;max-width:860px;margin:0 auto;padding:10px 8px 8px;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+.sheet-page + .sheet-page{margin-top:18px;padding-top:12px;border-top:1px dashed #bbb}
+.brand{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:2px 4px 0}
+.brand-mark{width:52px;height:52px;flex:none;display:block}
+.brand-name{font-family:Arial,Helvetica,'Barlow',sans-serif;font-weight:800;font-size:26px;letter-spacing:.5px;color:#8C1D42;line-height:.9}
+.brand-sub{font-family:Arial,Helvetica,'Barlow',sans-serif;font-size:8.5px;letter-spacing:.38em;color:#8C1D42;text-align:center;margin-top:3px;padding-left:.38em;font-weight:700}
+.paper-title{text-align:center;font-size:16px;font-weight:600;margin:8px 6px 10px;color:#111;line-height:1.3}
+.grid{width:100%;border-collapse:collapse;table-layout:fixed;margin:0 0 8px}
+.grid th,.grid td{border:1px solid #F2C796;vertical-align:middle}
+.grid th{font-weight:700;text-align:center;padding:6px 4px;font-size:13.5px;background:#fff}
+.grid td.item,.grid th.item-h{text-align:center;padding:8px 6px;font-size:14px;font-weight:600;line-height:1.25;word-wrap:break-word}
+.grid th.item-h{font-size:14px}
+.grid th.col,.mark-cell{width:68px}
+.meta td,.times td{padding:6px 7px;text-align:left;vertical-align:top}
+.flabel{display:block;font-size:13px;font-weight:700;color:#111;margin-bottom:2px}
+.paper input[type="text"],.paper input[type="date"],.paper input[type="time"],.paper textarea{width:100%;border:none;border-bottom:1px solid #c8c8c8;background:transparent;color:#111;font-family:'Barlow',sans-serif;font-size:16px;padding:4px 2px;outline:none;border-radius:0}
+.paper input:focus,.paper textarea:focus{border-bottom-color:#8C1D42}
+.split{display:flex;flex-direction:column;gap:6px}
+.split > div{flex:1;min-width:0}
+@media (min-width:720px){
+  .split{flex-direction:row;gap:8px}
+}
+.when{display:flex;flex-direction:column;gap:4px}
+.when-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
+.when-line .flabel{margin:0;flex:1 1 100%}
+.dt-pair{display:flex;align-items:center;gap:4px;flex:1 1 100%;min-width:0}
+.dt-pair input{min-width:0}
+.dt-tag{font-size:12px;font-weight:700;letter-spacing:.4px;flex:none}
+.mark-cell{padding:0;text-align:center}
+.mark{display:flex;align-items:center;justify-content:center;width:100%;min-height:46px;border:none;background:transparent;color:#111;font-size:22px;font-weight:800;cursor:pointer;font-family:'Barlow',sans-serif;padding:0;-webkit-tap-highlight-color:transparent}
+.mark[aria-pressed="true"][data-status="safe"]{background:#e5f6e8}
+.mark[aria-pressed="true"][data-status="concern"]{background:#fde2e2}
+.mark[aria-pressed="true"][data-status="checked"]{background:#e7eef8}
+.sec-tools{display:flex;justify-content:flex-end;gap:8px;padding:2px 0 4px}
+.sec-tools button{background:#fff;color:#8C1D42;border:1px solid #8C1D42;border-radius:6px;font-size:12px;font-weight:700;padding:7px 10px;min-height:36px;cursor:pointer;font-family:'Barlow',sans-serif}
+.nonconf{color:#1a4fa3;font-size:13.5px;line-height:1.45;padding:8px 6px 4px;margin:0}
+.nonconf a{color:#1a4fa3}
+.comments-label{font-weight:700;font-size:15px;padding:8px 4px 4px}
+.paper textarea#comments{min-height:8.6em;line-height:1.7em;resize:vertical;border:none;background-image:repeating-linear-gradient(to bottom,transparent,transparent calc(1.7em - 1px),#c5c5c5 calc(1.7em - 1px),#c5c5c5 1.7em);background-attachment:local;padding:0 4px}
+.paper-foot{display:flex;justify-content:space-between;align-items:flex-end;padding:8px 4px 2px;font-size:12px;color:#222}
+.paper-foot .pages{letter-spacing:.3px}
+.action-bar{position:fixed;left:0;right:0;bottom:0;z-index:120;background:#fff;border-top:1px solid #F2C796;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px))}
+.email-btn{display:block;width:100%;padding:14px 12px;background:#fff;color:#B35A00;border:2px solid #FF8200;border-radius:10px;font-size:18px;font-weight:800;cursor:pointer;text-align:center;letter-spacing:.4px;font-family:'Barlow Condensed',sans-serif}
+.email-btn .sub{display:block;font-size:12px;font-weight:600;color:#6B625A;letter-spacing:0;margin-top:2px;font-family:'Barlow',sans-serif;text-transform:none}
+.action-row{display:flex;gap:8px;margin-top:8px}
+.action-row button{flex:1;padding:11px 8px;background:#fff;color:#24201C;border:1px solid #F2C796;border-radius:8px;font-size:14px;font-weight:700;cursor:pointer;font-family:'Barlow',sans-serif}
+.autosave-pill{top:64px}
+@media (max-width:380px){
+  .brand-name{font-size:22px}
+  .grid th.col,.mark-cell{width:58px}
+  .grid td.item{font-size:13px;padding:7px 4px}
+}
+@page{size:letter;margin:0.4in}
+@media print{
+  body{background:#fff;padding:0}
+  .hdr,.form-link-row,.dispatch-note,.sec-tools,.action-bar,.autosave-pill,.nd-mic-btn,.photos-actions,.photo-remove{display:none !important}
+  .paper-wrap{padding:0}
+  .paper{box-shadow:none;border:none;max-width:none;padding:0}
+  .sheet-page + .sheet-page{border-top:none;margin-top:0;padding-top:0;break-before:page;page-break-before:always}
+  .mark{min-height:22px;font-size:16px}
+  a{color:#1a4fa3;text-decoration:underline}
+}
+/* Off-screen paper used only to rasterize the JPEG Daniel receives. */
+.so-export-host{position:fixed;left:0;top:0;width:816px;background:#fff;z-index:-1;opacity:0;pointer-events:none}
+.so-export-host .paper{box-shadow:none;max-width:none;width:100%;margin:0}
+.so-export-host .sec-tools,.so-export-host .nd-mic-btn,.so-export-host .site-photos{display:none !important}
+.site-photos{margin:12px 4px 4px;padding-top:8px;border-top:1px solid #ccc}
+.photos-label{font-weight:700;font-size:15px;padding:2px 0 2px}
+.photos-hint{font-size:13px;color:#333;margin:0 0 8px;line-height:1.35}
+.photos-actions{display:flex;gap:8px;flex-wrap:wrap}
+.photos-actions button{flex:1 1 140px;min-height:44px;background:#fff;color:#8C1D42;border:1px solid #8C1D42;border-radius:8px;font-weight:700;font-size:15px;cursor:pointer;font-family:'Barlow',sans-serif}
+.photos-actions button:disabled{opacity:.45;cursor:default}
+.photo-count{font-size:12px;font-weight:700;color:#444;margin:8px 0 6px}
+.photo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.photo-thumb{margin:0;background:#f6f6f6;border:1px solid #ccc;border-radius:6px;overflow:hidden}
+.photo-thumb img{display:block;width:100%;height:92px;object-fit:cover;background:#eee}
+.photo-remove{display:block;width:100%;border:none;border-top:1px solid #ccc;background:#fff;color:#8C1D42;font-weight:700;font-size:12px;min-height:34px;cursor:pointer;font-family:'Barlow',sans-serif}
+.photo-empty{font-size:13px;color:#6B625A;margin:0}
+.so-export-host .split{flex-direction:row;gap:8px}
+.so-flat{min-height:22px;font-size:16px;line-height:1.35;padding:2px 2px 3px;border-bottom:1px solid #c8c8c8;color:#111;white-space:pre-wrap;word-wrap:break-word}
+.so-flat-comments{min-height:8.6em;line-height:1.7em;border-bottom:none;padding:0 4px}
+</style>
+<script src="nickey-shared.js"></script>
+<script src="nickey-persist.js"></script>
+<script src="ndsync.js" defer></script>
+<link rel="stylesheet" href="haul-yeah.css">
+</head>
+<body>
+<div class="hdr">
+  <div class="hdr-title">📋 SITE OBSERVATION</div>
+  <a href="index.html" class="back-btn">← BACK</a>
+</div>
+<div class="form-link-row">
+  <a class="form-link" href="inspection.html">Trailer Inspection</a>
+  <a class="form-link" href="intermodal.html">Intermodal</a>
+  <a class="form-link active" href="site-observation.html">Site Observation</a>
+</div>
+<div class="autosave-pill" id="autosavePill">💾 Auto-saved</div>
+<div class="paper-wrap">
+  <div class="dispatch-note" id="dispatchNote" style="display:none;"></div>
+  <article class="paper" id="paper">
+    <section class="sheet-page" id="page1">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="32" r="27.5" fill="none" stroke="#8C1D42" stroke-width="3.2"/>
+          <path d="M47 32.2c0-9.4-6.7-15.8-15.6-15.8-9.6 0-16.4 7-16.4 15.8s6.8 15.8 16.4 15.8c6.4 0 11.4-2.7 14.2-6.8" fill="none" stroke="#8C1D42" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M24.2 32.2H42" fill="none" stroke="#8C1D42" stroke-width="3.5" stroke-linecap="round"/>
+        </svg>
+        <div>
+          <div class="brand-name">EVONIK</div>
+          <div class="brand-sub">INDUSTRIES</div>
+        </div>
+      </div>
+      <h1 class="paper-title">Evonik Customer Site Observation Checklist</h1>
+
+      <table class="grid meta">
+        <tr>
+          <td colspan="2">
+            <label class="flabel" for="driverName">Driver Name:</label>
+            <input type="text" id="driverName" autocomplete="name">
+          </td>
+          <td colspan="2">
+            <label class="flabel" for="customerLocation">Customer Location:</label>
+            <input type="text" id="customerLocation" autocomplete="off">
+          </td>
+        </tr>
+        <tr>
+          <td colspan="2">
+            <div class="split">
+              <div>
+                <label class="flabel" for="carrier">Carrier:</label>
+                <input type="text" id="carrier" autocomplete="organization">
+              </div>
+              <div>
+                <label class="flabel" for="trailer">Trailer #</label>
+                <input type="text" id="trailer" autocomplete="off">
+              </div>
+            </div>
+          </td>
+          <td colspan="2">
+            <label class="flabel" for="product">Product description:</label>
+            <input type="text" id="product" autocomplete="off">
+          </td>
+        </tr>
+        <tr>
+          <td colspan="2">
+            <label class="flabel" for="delivery">Delivery #:</label>
+            <input type="text" id="delivery" inputmode="numeric" autocomplete="off">
+          </td>
+          <td colspan="2">
+            <label class="flabel" for="obsDate">Date:</label>
+            <input type="date" id="obsDate">
+          </td>
+        </tr>
+      </table>
+
+      <table class="grid times">
+        <tr>
+          <th>Pickup Information</th>
+          <th>Delivery Information</th>
+        </tr>
+        <tr>
+          <td>
+            <div class="when">
+              <div class="when-line">
+                <span class="flabel">Arrival Time:</span>
+                <span class="dt-pair"><span class="dt-tag">DT</span><input type="date" id="pickupArrivalDate" aria-label="Pickup arrival date"></span>
+                <span class="dt-pair"><span class="dt-tag">TIME</span><input type="time" id="pickupArrivalTime" aria-label="Pickup arrival time"></span>
+              </div>
+            </div>
+          </td>
+          <td>
+            <div class="when">
+              <div class="when-line">
+                <span class="flabel">Arrival Time:</span>
+                <span class="dt-pair"><span class="dt-tag">DT</span><input type="date" id="deliveryArrivalDate" aria-label="Delivery arrival date"></span>
+                <span class="dt-pair"><span class="dt-tag">TIME</span><input type="time" id="deliveryArrivalTime" aria-label="Delivery arrival time"></span>
+              </div>
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <td>
+            <div class="when">
+              <div class="when-line">
+                <span class="flabel">Depart Time:</span>
+                <span class="dt-pair"><span class="dt-tag">DT</span><input type="date" id="pickupDepartDate" aria-label="Pickup depart date"></span>
+                <span class="dt-pair"><span class="dt-tag">TIME</span><input type="time" id="pickupDepartTime" aria-label="Pickup depart time"></span>
+              </div>
+            </div>
+          </td>
+          <td>
+            <div class="when">
+              <div class="when-line">
+                <span class="flabel">Depart Time:</span>
+                <span class="dt-pair"><span class="dt-tag">DT</span><input type="date" id="deliveryDepartDate" aria-label="Delivery depart date"></span>
+                <span class="dt-pair"><span class="dt-tag">TIME</span><input type="time" id="deliveryDepartTime" aria-label="Delivery depart time"></span>
+              </div>
+            </div>
+          </td>
+        </tr>
+      </table>
+
+      <div class="sec-tools">
+        <button type="button" data-mark="ppe" data-val="safe">Mark all safe</button>
+        <button type="button" data-mark="ppe" data-val="">Clear</button>
+      </div>
+      <div id="ppeTable"></div>
+      <div id="offTable"></div>
+      <div class="paper-foot"><span>[Internal]</span><span class="pages">1 | Page</span></div>
+    </section>
+
+    <section class="sheet-page" id="page2">
+      <div class="brand">
+        <svg class="brand-mark" viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="32" r="27.5" fill="none" stroke="#8C1D42" stroke-width="3.2"/>
+          <path d="M47 32.2c0-9.4-6.7-15.8-15.6-15.8-9.6 0-16.4 7-16.4 15.8s6.8 15.8 16.4 15.8c6.4 0 11.4-2.7 14.2-6.8" fill="none" stroke="#8C1D42" stroke-width="3.5" stroke-linecap="round"/>
+          <path d="M24.2 32.2H42" fill="none" stroke="#8C1D42" stroke-width="3.5" stroke-linecap="round"/>
+        </svg>
+        <div>
+          <div class="brand-name">EVONIK</div>
+          <div class="brand-sub">INDUSTRIES</div>
+        </div>
+      </div>
+      <div class="sec-tools">
+        <button type="button" data-mark="house" data-val="safe">Mark all safe</button>
+        <button type="button" data-mark="house" data-val="">Clear</button>
+      </div>
+      <div id="houseTable"></div>
+      <div id="afterTable"></div>
+      <p class="nonconf" id="hyNonconf">Please email all non-conformance issues to the addresses on your setup link.</p>
+      <div class="comments-label">Comments:</div>
+      <textarea id="comments" rows="5" aria-label="Comments"></textarea>
+      <section class="site-photos" id="sitePhotos">
+        <div class="photos-label">Photos (what's broken)</div>
+        <p class="photos-hint">Take pictures of what is wrong on site. They are sent with the checklist when you email Daniel. Up to 8 photos.</p>
+        <div class="photos-actions">
+          <button type="button" id="takePhotoBtn">Take photo</button>
+          <button type="button" id="addPhotoBtn">Add from gallery</button>
+        </div>
+        <div class="photo-count" id="photoCount">0 of 8 photos</div>
+        <div class="photo-grid" id="photoGrid"></div>
+        <p class="photo-empty" id="photoEmpty">No photos yet. Add pictures of what is broken.</p>
+        <input type="file" id="takePhotoInput" accept="image/*" capture="environment" hidden>
+        <input type="file" id="addPhotoInput" accept="image/*" multiple hidden>
+      </section>
+      <div class="paper-foot"><span>[Internal]</span><span class="pages">2 | Page</span></div>
+    </section>
+  </article>
+</div>
+
+<div class="action-bar">
+  <button type="button" class="email-btn" id="emailBtn" onclick="hyKeepSite()">Add to this trip<span class="sub" id="emailSub">Goes to Daniel with End of trip</span></button>
+  <div class="action-row">
+    <button type="button" onclick="window.print()">🖨️ Print / Save as PDF</button>
+    <button type="button" onclick="saveLocalCopy()">💾 Save copy</button>
+  </div>
+</div>
+
+<script>
+/* Wording matches Frank Mulkey's printed Evonik Customer Site Observation Checklist. Do not rephrase. */
+var DRAFT_KEY = 'nickeySiteObservationDraft';
+var HISTORY_KEY = 'nickeySiteObservationHistory';
+var PHOTO_DB = 'haulyeah-site-photos';
+var PHOTO_LIMIT = 8;
+
+var PPE = [
+  'Hard hat',
+  'Safety Goggles',
+  'Face Shield',
+  'Steel toe / Rubber Boots/Gloves',
+  'Chemical Suit',
+  'Hearing Protection (if Appl)'
+];
+var OFFLOAD = [
+  'Verify seals',
+  'Paperwork Signed and Dated by Customer',
+  'All PPE on',
+  'Check Safety Shower / eye wash for Proper Operation',
+  'Water hose',
+  'Confirm with Customer Tank Level Acceptable for Full Load',
+  'Access tank level (gauges /sight glass)',
+  'Hydraulic Lines Connected (if appl)',
+  'Gas operator power cord connected (if appl)',
+  'Purge Fitting Hooked on Discharge of Trailer (if Appl)',
+  'Daily Visual Inspection of each H2O2 Hose',
+  'Ensure dike containment is dry, if not, obtain approval of safe conditions to access dike',
+  'Hoses Connected and Secure',
+  'All Drain Valves on Trailer/Tank Closed',
+  'Sight glass valve open if loading into an ISO',
+  'Dome Lid Open on Trailer',
+  'Dip-leg Valve Open on Trailer',
+  'Secondary Suction Valve Closed',
+  'Trailer Discharge Valve Open (If appl)',
+  'Customer Tank Valve Open'
+];
+var HOUSE = [
+  'Area free of combustibles (paper, wood, grass)',
+  'Safety Shower /Eye Wash',
+  'Water hose available',
+  'Adequate lighting',
+  'Work area free of slips or trip hazards',
+  'Road conditions adequate to off-loading area',
+  'Off-loading area free of obstacles',
+  'Customer provided water for diluting',
+  'Customer tank and valves clearly marked (accessible)'
+];
+var AFTER = [
+  'Approval from Customer to Start Off-Load, sign off on shipping documents.',
+  'Monitor tank level and area for leaks',
+  'Trailer is Empty',
+  'Shut down product pump',
+  'Reconfirm All PPE still on!',
+  'Close Discharge Valve/Start hose Purge/dip tube',
+  'Hoses Are Completely Blown Out?',
+  'Close purge valve',
+  'Close Valve on Customer Tank',
+  'Clean Bucket for Walking Out Hoses',
+  'Open Drain to Relieve Pressure From Hose',
+  'Drain Hoses in Clean Bucket',
+  'Ask Customer for Proper Disposal Location',
+  'Close All Trailer Valves, drains and Dome Lid',
+  'Place ends on all hoses and store in hose tubes',
+  'Wash Down Area If Needed'
+];
+
+var FIELD_IDS = [
+  'driverName','carrier','trailer','customerLocation','product','delivery','obsDate',
+  'pickupArrivalDate','pickupArrivalTime','pickupDepartDate','pickupDepartTime',
+  'deliveryArrivalDate','deliveryArrivalTime','deliveryDepartDate','deliveryDepartTime',
+  'comments'
+];
+
+var state = { items: {} };
+var ready = false;
+var photosReady = false;
+var photos = [];
+var autoSaveTimer = null;
+var photoDbPromise = null;
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+}
+function val(id) {
+  var el = document.getElementById(id);
+  return el ? String(el.value || '').trim() : '';
+}
+function markBtn(id, status, label) {
+  var name = status === 'safe' ? 'Safe' : (status === 'concern' ? 'Concerns' : 'Checked');
+  return '<td class="mark-cell"><button type="button" class="mark" data-id="' + id + '" data-status="' + status + '" aria-pressed="false" aria-label="' + esc(label) + ' ' + name + '"></button></td>';
+}
+function safeTable(title, items, prefix) {
+  var rows = items.map(function(label, i) {
+    var id = prefix + '-' + i;
+    return '<tr><td class="item">' + esc(label) + '</td>' + markBtn(id, 'safe', label) + markBtn(id, 'concern', label) + '</tr>';
+  }).join('');
+  var head = '<thead><tr><th class="item-h">' + esc(title) + '</th><th class="col">Safe</th><th class="col">Concerns</th></tr></thead>';
+  return '<table class="grid">' + head + '<tbody>' + rows + '</tbody></table>';
+}
+function checkTable(title, items, prefix) {
+  var rows = items.map(function(label, i) {
+    var id = prefix + '-' + i;
+    return '<tr><td class="item">' + esc(label) + '</td>' + markBtn(id, 'checked', label) + '</tr>';
+  }).join('');
+  var head = '<thead><tr><th class="item-h">' + esc(title) + '</th><th class="col">Checked</th></tr></thead>';
+  return '<table class="grid">' + head + '<tbody>' + rows + '</tbody></table>';
+}
+function idsFor(group) {
+  if (group === 'ppe') return PPE.map(function(_, i) { return 'ppe-' + i; });
+  if (group === 'house') {
+    return HOUSE.map(function(_, i) { return 'house-' + i; }).concat(AFTER.map(function(_, i) { return 'after-' + i; }));
+  }
+  return [];
+}
+function paint(id) {
+  var cur = state.items[id] || '';
+  document.querySelectorAll('.mark[data-id="' + id + '"]').forEach(function(btn) {
+    var on = !!cur && btn.getAttribute('data-status') === cur;
+    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btn.textContent = on ? '✓' : '';
+  });
+}
+function paintAll() {
+  document.querySelectorAll('.mark').forEach(function(btn) { paint(btn.getAttribute('data-id')); });
+}
+function setItem(id, status) {
+  state.items[id] = status || '';
+  paint(id);
+  if (ready) autoSave();
+}
+function markGroup(group, status) {
+  idsFor(group).forEach(function(id) {
+    state.items[id] = status || '';
+    paint(id);
+  });
+  if (ready) autoSave();
+}
+
+function readDispatch() {
+  var ctx = {
+    driver: localStorage.getItem('currentDriver') || '',
+    date: '', delivery: '', trailer: '', customer: '',
+    arrivalDate: '', arrivalTime: '', departureDate: '', departureTime: ''
+  };
+  try {
+    var raw = localStorage.getItem('nickeyDispatchFormState');
+    if (raw) {
+      var s = JSON.parse(raw);
+      ctx.date = s.td || '';
+      ctx.delivery = s.pki || '';
+      ctx.trailer = s.tki || '';
+      ctx.customer = s.customerSelect || '';
+      ctx.arrivalDate = s.arrivalDate || '';
+      ctx.arrivalTime = s.arrivalTime || '';
+      ctx.departureDate = s.departureDate || '';
+      ctx.departureTime = s.departureTime || '';
+    }
+  } catch (e) {}
+  if (!ctx.delivery && !ctx.trailer && !ctx.customer) {
+    try {
+      var records = JSON.parse(localStorage.getItem('nickeySavedRecords') || '[]');
+      if (records.length) {
+        var latest = records[records.length - 1];
+        ctx.delivery = latest.pickup || '';
+        ctx.trailer = latest.trailer || '';
+        ctx.customer = latest.customer || '';
+        ctx.date = ctx.date || latest.date || '';
+        ctx.arrivalDate = ctx.arrivalDate || latest.arrivalDate || '';
+        ctx.arrivalTime = ctx.arrivalTime || latest.arrivalTime || '';
+        ctx.departureDate = ctx.departureDate || latest.departureDate || '';
+        ctx.departureTime = ctx.departureTime || latest.departureTime || '';
+      }
+    } catch (e2) {}
+  }
+  if (!ctx.date) ctx.date = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+  return ctx;
+}
+function tripKey(delivery, trailer) {
+  return (delivery || '') + '|' + (trailer || '');
+}
+function collect() {
+  var data = { items: {} };
+  FIELD_IDS.forEach(function(id) {
+    var el = document.getElementById(id);
+    data[id] = el ? el.value : '';
+  });
+  Object.keys(state.items).forEach(function(k) {
+    if (state.items[k]) data.items[k] = state.items[k];
+  });
+  data.photoCount = photos.length;
+  return data;
+}
+function defaultSafeItems() {
+  PPE.forEach(function(_, i) { state.items['ppe-' + i] = 'safe'; });
+  HOUSE.forEach(function(_, i) { state.items['house-' + i] = 'safe'; });
+  AFTER.forEach(function(_, i) { state.items['after-' + i] = 'safe'; });
+  OFFLOAD.forEach(function(_, i) { state.items['off-' + i] = 'checked'; });
+}
+function applyData(data) {
+  FIELD_IDS.forEach(function(id) {
+    var el = document.getElementById(id);
+    if (!el || !data || data[id] == null) return;
+    el.value = data[id];
+  });
+  state.items = {};
+  if (data && data.items && Object.keys(data.items).length) {
+    Object.keys(data.items).forEach(function(k) { state.items[k] = data.items[k]; });
+  } else {
+    defaultSafeItems();
+  }
+  paintAll();
+}
+function showNote(ctx, fromDraft) {
+  var note = document.getElementById('dispatchNote');
+  if (!note) return;
+  if (fromDraft) {
+    note.style.display = 'block';
+    note.innerHTML = '💾 <strong>Draft restored</strong> for this delivery and trailer. Edits keep saving on this phone.';
+    return;
+  }
+  if (ctx.delivery || ctx.trailer || ctx.customer) {
+    note.style.display = 'block';
+    note.innerHTML = '📋 <strong>Filled from your current dispatch.</strong> Driver, trailer, delivery #, customer, date, and delivery times can still be edited. Carrier is left blank.';
+  } else {
+    note.style.display = 'block';
+    note.innerHTML = '⚠️ <strong>No active dispatch on this phone.</strong> Driver name and today’s date are filled in. Trailer, delivery #, and customer are blank until you enter them.';
+  }
+}
+function autoSave() {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(collect()));
+  } catch (e) {}
+  if (photosReady) savePhotos().catch(function() {});
+  var pill = document.getElementById('autosavePill');
+  if (pill) {
+    pill.classList.add('show');
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = setTimeout(function() { pill.classList.remove('show'); }, 1200);
+  }
+}
+function openPhotoDb() {
+  if (photoDbPromise) return photoDbPromise;
+  photoDbPromise = new Promise(function(resolve, reject) {
+    if (!window.indexedDB) {
+      photoDbPromise = null;
+      reject(new Error('no indexedDB'));
+      return;
+    }
+    var req = indexedDB.open(PHOTO_DB, 1);
+    req.onupgradeneeded = function() {
+      var db = req.result;
+      if (!db.objectStoreNames.contains('photos')) db.createObjectStore('photos', { keyPath: 'id' });
+    };
+    req.onsuccess = function() { resolve(req.result); };
+    req.onerror = function() { photoDbPromise = null; reject(req.error); };
+  });
+  return photoDbPromise;
+}
+function savePhotoRecords(list) {
+  return openPhotoDb().then(function(db) {
+    return new Promise(function(resolve, reject) {
+      var tx = db.transaction('photos', 'readwrite');
+      tx.objectStore('photos').put({
+        id: 'draft',
+        photos: list.map(function(p) { return { id: p.id, blob: p.blob }; })
+      });
+      tx.oncomplete = function() { resolve(list); };
+      tx.onerror = function() { reject(tx.error); };
+      tx.onabort = function() { reject(tx.error || new Error('abort')); };
+    });
+  });
+}
+function savePhotos() {
+  return savePhotoRecords(photos);
+}
+function loadPhotos() {
+  return openPhotoDb().then(function(db) {
+    return new Promise(function(resolve, reject) {
+      var req = db.transaction('photos', 'readonly').objectStore('photos').get('draft');
+      req.onsuccess = function() {
+        var rec = req.result;
+        var list = (rec && Array.isArray(rec.photos)) ? rec.photos : [];
+        resolve(list.filter(function(p) { return p && p.blob; }).map(function(p) {
+          return { id: p.id, blob: p.blob, url: URL.createObjectURL(p.blob) };
+        }));
+      };
+      req.onerror = function() { reject(req.error); };
+    });
+  });
+}
+function refreshEmailSub() {
+  var sub = document.getElementById('emailSub');
+  if (!sub || emailBusy) return;
+  var email = (typeof ndGetContactEmail === 'function')
+    ? ndGetContactEmail('dispatch', '')
+    : '';
+  if (photos.length) {
+    sub.textContent = 'With ' + photos.length + ' photo' + (photos.length === 1 ? '' : 's') + ', goes to Daniel with End of trip';
+  } else {
+    sub.textContent = 'Goes to Daniel with End of trip';
+  }
+}
+function renderPhotos() {
+  var grid = document.getElementById('photoGrid');
+  var count = document.getElementById('photoCount');
+  var empty = document.getElementById('photoEmpty');
+  if (!grid) return;
+  grid.innerHTML = '';
+  photos.forEach(function(p, i) {
+    var fig = document.createElement('figure');
+    fig.className = 'photo-thumb';
+    var img = document.createElement('img');
+    img.src = p.url;
+    img.alt = 'Site photo ' + (i + 1);
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'photo-remove';
+    btn.setAttribute('data-photo-id', p.id);
+    btn.textContent = 'Remove';
+    btn.setAttribute('aria-label', 'Remove photo ' + (i + 1));
+    fig.appendChild(img);
+    fig.appendChild(btn);
+    grid.appendChild(fig);
+  });
+  if (count) count.textContent = photos.length + ' of ' + PHOTO_LIMIT + ' photos';
+  if (empty) empty.style.display = photos.length ? 'none' : 'block';
+  var full = photos.length >= PHOTO_LIMIT;
+  var take = document.getElementById('takePhotoBtn');
+  var add = document.getElementById('addPhotoBtn');
+  if (take) take.disabled = full;
+  if (add) add.disabled = full;
+  refreshEmailSub();
+}
+function replacePhotos(list) {
+  photos.forEach(function(p) { if (p.url) URL.revokeObjectURL(p.url); });
+  photos = list || [];
+  renderPhotos();
+}
+function bitmapFromFile(file) {
+  if (typeof createImageBitmap === 'function') {
+    return createImageBitmap(file, { imageOrientation: 'from-image' }).catch(function() {
+      return createImageBitmap(file);
+    });
+  }
+  return new Promise(function(resolve, reject) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function() { URL.revokeObjectURL(url); resolve(img); };
+    img.onerror = function() { URL.revokeObjectURL(url); reject(new Error('image')); };
+    img.src = url;
+  });
+}
+function compressImage(file) {
+  return bitmapFromFile(file).then(function(src) {
+    var w = src.naturalWidth || src.width;
+    var h = src.naturalHeight || src.height;
+    if (!w || !h) throw new Error('empty image');
+    var maxEdge = 1600;
+    var scale = Math.min(1, maxEdge / Math.max(w, h));
+    var cw = Math.max(1, Math.round(w * scale));
+    var ch = Math.max(1, Math.round(h * scale));
+    var canvas = document.createElement('canvas');
+    canvas.width = cw;
+    canvas.height = ch;
+    var ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, cw, ch);
+    ctx.drawImage(src, 0, 0, cw, ch);
+    if (typeof src.close === 'function') src.close();
+    return new Promise(function(resolve, reject) {
+      canvas.toBlob(function(blob) {
+        if (!blob) reject(new Error('jpeg'));
+        else resolve(blob);
+      }, 'image/jpeg', 0.75);
+    });
+  });
+}
+function addPhotoFiles(fileList) {
+  var files = Array.prototype.slice.call(fileList || []).filter(function(f) { return f && f.size; });
+  var room = PHOTO_LIMIT - photos.length;
+  if (!files.length) return Promise.resolve();
+  if (room <= 0) {
+    alert('You can attach up to ' + PHOTO_LIMIT + ' photos.');
+    return Promise.resolve();
+  }
+  if (files.length > room) {
+    alert('Only ' + room + ' more photo' + (room === 1 ? '' : 's') + ' can be added (limit ' + PHOTO_LIMIT + ').');
+    files = files.slice(0, room);
+  }
+  var chain = Promise.resolve();
+  files.forEach(function(file) {
+    chain = chain.then(function() {
+      return compressImage(file).then(function(blob) {
+        photos.push({
+          id: 'ph-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+          blob: blob,
+          url: URL.createObjectURL(blob)
+        });
+      });
+    });
+  });
+  return chain.then(function() {
+    renderPhotos();
+    if (ready) autoSave();
+  }).catch(function() {
+    renderPhotos();
+    alert('Could not add that photo. Try another picture.');
+  });
+}
+function removePhoto(id) {
+  var idx = -1;
+  photos.forEach(function(p, i) { if (p.id === id) idx = i; });
+  if (idx < 0) return;
+  if (photos[idx].url) URL.revokeObjectURL(photos[idx].url);
+  photos.splice(idx, 1);
+  renderPhotos();
+  if (ready) autoSave();
+}
+function startPhotos(useDraft) {
+  var job = useDraft ? loadPhotos() : savePhotoRecords([]);
+  job.then(function(list) {
+    if (!photos.length) replacePhotos(useDraft ? (list || []) : []);
+  }).catch(function() {
+    if (!photos.length) replacePhotos([]);
+  }).then(function() {
+    photosReady = true;
+    if (photos.length) savePhotos().catch(function() {});
+  });
+}
+function formatLongDate(iso) {
+  if (!iso) return '';
+  var d = new Date(iso + 'T12:00:00');
+  if (isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
+}
+function pad2(n) { return (n < 10 ? '0' : '') + n; }
+function localIsoDate() {
+  var d = new Date();
+  return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate());
+}
+function shortDate(iso) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || '');
+  if (!m) return iso || '';
+  return m[2] + '/' + m[3] + '/' + m[1];
+}
+function formatClock(hhmm) {
+  var m = /^(\d{1,2}):(\d{2})/.exec(hhmm || '');
+  if (!m) return hhmm || '';
+  var h = parseInt(m[1], 10);
+  var suf = h >= 12 ? 'PM' : 'AM';
+  var h12 = h % 12;
+  if (h12 === 0) h12 = 12;
+  return h12 + ':' + m[2] + ' ' + suf;
+}
+function jpegFilename(page) {
+  var v = val('obsDate');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(v)) v = localIsoDate();
+  var n = page || 1;
+  return 'site-observation-' + v + '-page-' + n + '.jpg';
+}
+function mailMeta() {
+  var place = val('customerLocation') || 'Site';
+  var dateLabel = formatLongDate(val('obsDate')) || val('obsDate') || formatLongDate(localIsoDate());
+  return {
+    place: place,
+    dateLabel: dateLabel,
+    subject: 'Site Observation Checklist — ' + place + ' — ' + dateLabel
+  };
+}
+function displayValue(el) {
+  var v = el && el.value ? String(el.value) : '';
+  if (!v) return '';
+  var type = (el.getAttribute('type') || '').toLowerCase();
+  if (type === 'date') return el.id === 'obsDate' ? (formatLongDate(v) || v) : shortDate(v);
+  if (type === 'time') return formatClock(v);
+  return v;
+}
+function paperFields(root) {
+  return Array.prototype.filter.call(root.querySelectorAll('input, textarea'), function(el) {
+    if (el.tagName === 'TEXTAREA') return true;
+    var type = (el.getAttribute('type') || 'text').toLowerCase();
+    return type !== 'file' && type !== 'hidden' && type !== 'button' && type !== 'submit';
+  });
+}
+function flattenControls(original, clone) {
+  var src = paperFields(original);
+  var copy = paperFields(clone);
+  var i, el, div, text;
+  for (i = copy.length - 1; i >= 0; i--) {
+    el = copy[i];
+    div = document.createElement('div');
+    div.className = el.tagName === 'TEXTAREA' ? 'so-flat so-flat-comments' : 'so-flat';
+    text = displayValue(src[i]);
+    div.textContent = text || '\u00a0';
+    el.parentNode.replaceChild(div, el);
+  }
+  var tagged = clone.querySelectorAll('[id]');
+  for (i = 0; i < tagged.length; i++) tagged[i].removeAttribute('id');
+}
+function nextFrame() {
+  return new Promise(function(resolve) {
+    requestAnimationFrame(function() { requestAnimationFrame(resolve); });
+  });
+}
+function drawEvonikMark(ctx, x, y, w, h) {
+  var s = Math.min(w, h) / 64;
+  ctx.save();
+  ctx.translate(x + (w - 64 * s) / 2, y + (h - 64 * s) / 2);
+  ctx.scale(s, s);
+  ctx.strokeStyle = '#8C1D42';
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 3.2;
+  ctx.beginPath();
+  ctx.arc(32, 32, 27.5, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.moveTo(47, 32.2);
+  ctx.bezierCurveTo(47, 22.8, 40.3, 16.4, 31.4, 16.4);
+  ctx.bezierCurveTo(21.8, 16.4, 15, 23.4, 15, 32.2);
+  ctx.bezierCurveTo(15, 41, 21.8, 48, 31.4, 48);
+  ctx.bezierCurveTo(37.8, 48, 42.8, 45.3, 45.6, 41.2);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(24.2, 32.2);
+  ctx.lineTo(42, 32.2);
+  ctx.stroke();
+  ctx.restore();
+}
+function drawCommentRules(ctx, el, x, y, w, h) {
+  var lh = parseFloat(getComputedStyle(el).lineHeight);
+  if (!lh || isNaN(lh)) lh = 27;
+  ctx.save();
+  ctx.strokeStyle = '#c5c5c5';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  var yLine = y + lh;
+  while (yLine < y + h - 1) {
+    ctx.moveTo(x + 4, yLine);
+    ctx.lineTo(x + w - 4, yLine);
+    yLine += lh;
+  }
+  ctx.stroke();
+  ctx.restore();
+}
+function strokeBorder(ctx, cs, x, y, w, h) {
+  var sides = ['Top', 'Right', 'Bottom', 'Left'];
+  var i, width, style, name;
+  ctx.save();
+  for (i = 0; i < sides.length; i++) {
+    name = sides[i];
+    width = parseFloat(cs['border' + name + 'Width']) || 0;
+    style = cs['border' + name + 'Style'];
+    if (!width || style === 'none' || style === 'hidden') continue;
+    ctx.beginPath();
+    ctx.strokeStyle = cs['border' + name + 'Color'] || '#222';
+    ctx.lineWidth = width;
+    ctx.setLineDash(style === 'dashed' ? [5, 4] : (style === 'dotted' ? [1, 2] : []));
+    if (name === 'Top') { ctx.moveTo(x, y); ctx.lineTo(x + w, y); }
+    else if (name === 'Right') { ctx.moveTo(x + w, y); ctx.lineTo(x + w, y + h); }
+    else if (name === 'Bottom') { ctx.moveTo(x, y + h); ctx.lineTo(x + w, y + h); }
+    else { ctx.moveTo(x, y); ctx.lineTo(x, y + h); }
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+function paintTextNode(ctx, textNode, origin) {
+  var raw = textNode.nodeValue;
+  if (!raw || !/\S/.test(raw)) return;
+  var parent = textNode.parentElement;
+  if (!parent) return;
+  var cs = getComputedStyle(parent);
+  var range = document.createRange();
+  var len = raw.length;
+  var lines = [];
+  var lineStart = 0;
+  var lineTop = null;
+  var lineLeft = 0;
+  var lineBottom = 0;
+  var i, ch, r;
+  function pushLine(end) {
+    var text = raw.slice(lineStart, end).replace(/\s+$/, '').replace(/^\s+/, '');
+    if (text && lineTop != null) lines.push({ text: text, left: lineLeft, top: lineTop, bottom: lineBottom });
+  }
+  for (i = 0; i < len; i++) {
+    ch = raw.charAt(i);
+    if (ch === '\n') {
+      pushLine(i);
+      lineStart = i + 1;
+      lineTop = null;
+      continue;
+    }
+    range.setStart(textNode, i);
+    range.setEnd(textNode, i + 1);
+    r = range.getBoundingClientRect();
+    if (!r || (r.width === 0 && r.height === 0)) continue;
+    if (lineTop == null) {
+      lineTop = r.top;
+      lineLeft = r.left;
+      lineBottom = r.bottom;
+      continue;
+    }
+    if (r.top > lineTop + 1) {
+      pushLine(i);
+      lineStart = i;
+      lineTop = r.top;
+      lineLeft = r.left;
+      lineBottom = r.bottom;
+    } else if (r.bottom > lineBottom) {
+      lineBottom = r.bottom;
+    }
+  }
+  pushLine(len);
+  ctx.save();
+  ctx.font = cs.font || '16px Arial, Helvetica, sans-serif';
+  ctx.fillStyle = cs.color || '#111';
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'left';
+  for (i = 0; i < lines.length; i++) {
+    ctx.fillText(lines[i].text, lines[i].left - origin.x, ((lines[i].top + lines[i].bottom) / 2) - origin.y);
+  }
+  ctx.restore();
+}
+function paintElement(ctx, el, origin) {
+  if (!el || el.nodeType !== 1) return;
+  var tag = el.tagName;
+  if (tag === 'SCRIPT' || tag === 'STYLE') return;
+  var cs = getComputedStyle(el);
+  if (cs.display === 'none' || cs.visibility === 'hidden') return;
+  var rect = el.getBoundingClientRect();
+  var x = rect.left - origin.x;
+  var y = rect.top - origin.y;
+  var w = rect.width;
+  var h = rect.height;
+  if (w > 0 && h > 0) {
+    var bg = cs.backgroundColor;
+    if (bg && bg !== 'rgba(0, 0, 0, 0)' && bg !== 'transparent') {
+      ctx.fillStyle = bg;
+      ctx.fillRect(x, y, w, h);
+    }
+    if (el.classList && el.classList.contains('so-flat-comments')) drawCommentRules(ctx, el, x, y, w, h);
+  }
+  if (el.classList && el.classList.contains('brand-mark')) {
+    drawEvonikMark(ctx, x, y, w, h);
+    return;
+  }
+  var n, i;
+  for (i = 0; i < el.childNodes.length; i++) {
+    n = el.childNodes[i];
+    if (n.nodeType === 1) paintElement(ctx, n, origin);
+    else if (n.nodeType === 3) paintTextNode(ctx, n, origin);
+  }
+  if (w > 0 && h > 0) strokeBorder(ctx, cs, x, y, w, h);
+}
+function sheetToLetterBlob(sheetEl, originalPaper) {
+  var LETTER_W = 2550;
+  var LETTER_H = 3300;
+  var host = document.createElement('div');
+  host.className = 'so-export-host';
+  host.setAttribute('aria-hidden', 'true');
+  var pageWrap = document.createElement('div');
+  pageWrap.className = 'paper';
+  var clone = sheetEl.cloneNode(true);
+  clone.removeAttribute('id');
+  var photoUi = clone.querySelectorAll('.site-photos');
+  for (var pi = 0; pi < photoUi.length; pi++) {
+    if (photoUi[pi].parentNode) photoUi[pi].parentNode.removeChild(photoUi[pi]);
+  }
+  flattenControls(originalPaper, clone);
+  pageWrap.appendChild(clone);
+  host.appendChild(pageWrap);
+  document.body.appendChild(host);
+  return nextFrame().then(function() {
+    var rect = pageWrap.getBoundingClientRect();
+    if (!rect.width || !rect.height) throw new Error('empty sheet');
+    var pad = 8;
+    var srcW = Math.ceil(rect.width + pad * 2);
+    var srcH = Math.ceil(rect.height + pad * 2);
+    var srcCanvas = document.createElement('canvas');
+    var scale = 2;
+    srcCanvas.width = srcW * scale;
+    srcCanvas.height = srcH * scale;
+    var sctx = srcCanvas.getContext('2d', { willReadFrequently: true });
+    sctx.setTransform(scale, 0, 0, scale, 0, 0);
+    sctx.fillStyle = '#ffffff';
+    sctx.fillRect(0, 0, srcW, srcH);
+    paintElement(sctx, pageWrap, { x: rect.left - pad, y: rect.top - pad });
+    var out = document.createElement('canvas');
+    out.width = LETTER_W;
+    out.height = LETTER_H;
+    var octx = out.getContext('2d');
+    octx.fillStyle = '#ffffff';
+    octx.fillRect(0, 0, LETTER_W, LETTER_H);
+    var fit = Math.min(LETTER_W / srcCanvas.width, LETTER_H / srcCanvas.height);
+    var dw = Math.floor(srcCanvas.width * fit);
+    var dh = Math.floor(srcCanvas.height * fit);
+    var dx = Math.floor((LETTER_W - dw) / 2);
+    var dy = Math.floor((LETTER_H - dh) / 2);
+    octx.drawImage(srcCanvas, dx, dy, dw, dh);
+    return new Promise(function(resolve, reject) {
+      out.toBlob(function(blob) {
+        if (host.parentNode) host.parentNode.removeChild(host);
+        if (!blob) reject(new Error('jpeg'));
+        else resolve(blob);
+      }, 'image/jpeg', 0.92);
+    });
+  }).catch(function(err) {
+    if (host.parentNode) host.parentNode.removeChild(host);
+    throw err;
+  });
+}
+function renderChecklistJpeg() {
+  var original = document.getElementById('paper');
+  var pages = original.querySelectorAll('.sheet-page');
+  if (!pages.length) throw new Error('no sheets');
+  var ready = (document.fonts && document.fonts.ready) ? document.fonts.ready : Promise.resolve();
+  return ready.then(function() {
+    var chain = Promise.resolve([]);
+    Array.prototype.forEach.call(pages, function(sheet) {
+      chain = chain.then(function(list) {
+        return sheetToLetterBlob(sheet, original).then(function(blob) {
+          list.push(blob);
+          return list;
+        });
+      });
+    });
+    return chain;
+  });
+}
+function downloadBlob(blob, filename) {
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.parentNode.removeChild(a);
+  setTimeout(function() { URL.revokeObjectURL(url); }, 4000);
+}
+function openChecklistMailto(dispatchEmail, subject, body) {
+  var mailUrl = 'mailto:' + dispatchEmail + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
+  window.location.href = mailUrl;
+}
+function downloadAll(items) {
+  return new Promise(function(resolve) {
+    var i = 0;
+    function next() {
+      if (i >= items.length) { resolve(); return; }
+      downloadBlob(items[i].blob, items[i].name);
+      i += 1;
+      if (i >= items.length) resolve();
+      else setTimeout(next, 350);
+    }
+    next();
+  });
+}
+function fallbackMail(blobs, meta, filenames, dispatchEmail) {
+  var items = [];
+  filenames.forEach(function(name, i) {
+    items.push({ blob: blobs[i], name: name });
+  });
+  var photoNames = [];
+  photos.forEach(function(p, i) {
+    var name = 'site-photo-' + (i + 1) + '.jpg';
+    photoNames.push(name);
+    items.push({ blob: p.blob, name: name });
+  });
+  var body = 'Site Observation Checklist — ' + meta.place + ' — ' + meta.dateLabel + '.\n\n'
+    + 'The checklist Letter pages were saved as ' + filenames.join(', ') + '.';
+  if (photoNames.length) {
+    body += '\nSite photos were saved as ' + photoNames.join(', ') + '.';
+  }
+  body += '\nPlease attach the downloaded JPEGs.\n';
+  var savedList = filenames.concat(photoNames).join(', ');
+  return downloadAll(items).then(function() {
+    alert('Saved ' + savedList + '.\n\nAttach them from Downloads. Mail will open to ' + dispatchEmail + '.');
+    openChecklistMailto(dispatchEmail, meta.subject, body);
+  });
+}
+function canShareFiles(payload) {
+  try {
+    return !!(navigator.share && typeof navigator.canShare === 'function' && navigator.canShare(payload));
+  } catch (e) {
+    return false;
+  }
+}
+var emailBusy = false;
+function emailChecklist() {
+  if (emailBusy) return;
+  emailBusy = true;
+  autoSave();
+  var meta = mailMeta();
+  var dispatchEmail = ndGetContactEmail('dispatch', '');
+  var btn = document.getElementById('emailBtn');
+  var sub = document.getElementById('emailSub');
+  var prevSub = sub ? sub.textContent : '';
+  if (btn) btn.disabled = true;
+  if (sub) sub.textContent = photos.length ? 'Preparing Letter pages and photos…' : 'Preparing Letter pages…';
+  renderChecklistJpeg().then(function(blobs) {
+    if (!Array.isArray(blobs) || !blobs.length) throw new Error('jpeg');
+    var filenames = blobs.map(function(_, i) { return jpegFilename(i + 1); });
+    var files = blobs.map(function(blob, i) {
+      return new File([blob], filenames[i], { type: 'image/jpeg' });
+    });
+    photos.forEach(function(p, i) {
+      files.push(new File([p.blob], 'site-photo-' + (i + 1) + '.jpg', { type: 'image/jpeg' }));
+    });
+    var text = 'Site Observation Checklist — ' + meta.place + ' — ' + meta.dateLabel + '\nTo: ' + dispatchEmail
+      + '\nTwo US Letter JPEG pages attached.';
+    if (photos.length) {
+      text += '\n' + photos.length + ' site photo' + (photos.length === 1 ? '' : 's') + ' attached.';
+    }
+    var payload = { files: files, title: meta.subject, text: text };
+    if (canShareFiles(payload)) {
+      return navigator.share(payload).catch(function(err) {
+        if (err && err.name === 'AbortError') return;
+        return fallbackMail(blobs, meta, filenames, dispatchEmail);
+      });
+    }
+    return fallbackMail(blobs, meta, filenames, dispatchEmail);
+  }).catch(function(err) {
+    console.warn(err);
+    alert('Could not create the checklist images. Use Print / Save as PDF, or try again.');
+  }).then(function() {
+    emailBusy = false;
+    if (btn) btn.disabled = false;
+    if (sub) sub.textContent = prevSub;
+  });
+}
+function saveLocalCopy() {
+  autoSave();
+  var snap = collect();
+  snap.savedAt = new Date().toISOString();
+  snap.id = 'OBS-' + Date.now();
+  var history = [];
+  try { history = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); } catch (e) { history = []; }
+  if (!Array.isArray(history)) history = [];
+  history.push(snap);
+  if (history.length > 30) history = history.slice(-30);
+  try {
+    localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    alert('Checklist saved on this phone.');
+  } catch (err) {
+    alert('Could not save a copy on this phone.');
+  }
+}
+
+document.getElementById('ppeTable').innerHTML = safeTable('Driver Personal Protective Equipment', PPE, 'ppe');
+document.getElementById('offTable').innerHTML = checkTable('Off-Loading Checklist', OFFLOAD, 'off');
+document.getElementById('houseTable').innerHTML = safeTable('Work Conditions and Housekeeping', HOUSE, 'house');
+document.getElementById('afterTable').innerHTML = safeTable('', AFTER, 'after');
+
+document.getElementById('takePhotoBtn').addEventListener('click', function() {
+  document.getElementById('takePhotoInput').click();
+});
+document.getElementById('addPhotoBtn').addEventListener('click', function() {
+  document.getElementById('addPhotoInput').click();
+});
+document.getElementById('takePhotoInput').addEventListener('change', function(e) {
+  addPhotoFiles(e.target.files);
+  e.target.value = '';
+});
+document.getElementById('addPhotoInput').addEventListener('change', function(e) {
+  addPhotoFiles(e.target.files);
+  e.target.value = '';
+});
+document.getElementById('photoGrid').addEventListener('click', function(e) {
+  var btn = e.target.closest('.photo-remove');
+  if (!btn) return;
+  removePhoto(btn.getAttribute('data-photo-id'));
+});
+
+document.getElementById('paper').addEventListener('click', function(e) {
+  var mark = e.target.closest('.mark');
+  if (mark) {
+    var id = mark.getAttribute('data-id');
+    var status = mark.getAttribute('data-status');
+    var cur = state.items[id] || '';
+    if (status === 'checked') {
+      setItem(id, cur === 'checked' ? '' : 'checked');
+      return;
+    }
+    if (status === 'safe' || status === 'concern') {
+      if (cur === status) {
+        setItem(id, status === 'safe' ? 'concern' : 'safe');
+      } else {
+        setItem(id, status);
+      }
+      return;
+    }
+    setItem(id, status);
+    return;
+  }
+  var tool = e.target.closest('[data-mark]');
+  if (tool) markGroup(tool.getAttribute('data-mark'), tool.getAttribute('data-val') || '');
+});
+
+window.onload = function() {
+  var ctx = readDispatch();
+  var draft = null;
+  try { draft = JSON.parse(localStorage.getItem(DRAFT_KEY) || 'null'); } catch (e) { draft = null; }
+  var ctxKey = tripKey(ctx.delivery, ctx.trailer);
+  var draftKey = draft ? tripKey(draft.delivery, draft.trailer) : '';
+  var useDraft = !!(draft && (draftKey === ctxKey || (!ctx.delivery && !ctx.trailer)));
+  if (useDraft) {
+    applyData(draft);
+    showNote(ctx, true);
+  } else {
+    applyData({
+      driverName: ctx.driver,
+      trailer: ctx.trailer,
+      delivery: ctx.delivery,
+      customerLocation: ctx.customer,
+      obsDate: ctx.date,
+      deliveryArrivalDate: ctx.arrivalDate,
+      deliveryArrivalTime: ctx.arrivalTime,
+      deliveryDepartDate: ctx.departureDate,
+      deliveryDepartTime: ctx.departureTime,
+      items: {}
+    });
+    showNote(ctx, false);
+  }
+  refreshEmailSub();
+  ready = true;
+  startPhotos(useDraft);
+  FIELD_IDS.forEach(function(id) {
+    var el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', autoSave);
+    el.addEventListener('change', autoSave);
+  });
+  window.addEventListener('beforeunload', function() { if (ready) autoSave(); });
+};
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', function() {
+    navigator.serviceWorker.register('./sw.js', typeof ndSwRegisterOpts === 'function' ? ndSwRegisterOpts() : {scope: './', updateViaCache: 'none'})
+      .then(function(reg) {
+        if (typeof ndWatchServiceWorker === 'function') ndWatchServiceWorker(reg);
+      }).catch(function(err) { console.warn('[SW] Registration failed:', err); });
+  });
+}
+</script>
+<script>
+(function(){var e=(window.hyPrivate().obsEmails||'').trim(),p=document.getElementById('hyNonconf');
+if(e&&p)p.textContent='Please email all non-conformance issues to '+e+'.';}());
+</script>
+<script src="hy-site.js"></script>
+</body>
+</html>
