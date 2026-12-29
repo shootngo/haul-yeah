@@ -12,7 +12,7 @@
 
 'use strict';
 
-const CACHE_VERSION = 'v1.1.7-1';
+const CACHE_VERSION = 'v1.1.8-1';
 const CACHE_NAME    = 'haulyeah-shell-' + CACHE_VERSION;
 const FONT_CACHE    = 'haulyeah-fonts-' + CACHE_VERSION;
 
@@ -28,6 +28,14 @@ const PRECACHE_URLS = [
   './nickey-shared.css',
   './haul-yeah.css',
   './haul-yeah.js',
+  './magic-man.js',
+  './mm-done.svg',
+  './mm-ending.webp',
+  './mm-face.png',
+  './mm-run1.svg',
+  './mm-run2.svg',
+  './mm-stand.svg',
+  './mm-talk.svg',
   './hy-store.js',
   './hy-site.js',
   './hy-crop.js',

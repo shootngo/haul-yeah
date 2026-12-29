@@ -1,0 +1,127 @@
+/* Confidence Boost: Magic Man, the make-believe safety man, runs out onto whatever
+   page is showing, says his bit, shows off his shirt and blows up. Then a hand catches
+   his hard hat, wipes it clean and pulls it away sparkling. */
+(function () {
+  /* To add one of his lines, add it here. */
+  var LINES = [
+    "Don't make me buff you up!",
+    "I saw that. I saw you climb that ladder.",
+    "Forgot to open that valve, didn't you? Back up the ladder you go.",
+    "Sounds like somebody needs retraining.",
+    "You better have on your PPE.",
+    "I smell a violation...",
+    "Great job today. I only wrote down four things.",
+    "You're doing fine. I'm still gonna watch you.",
+    "Three points of contact. I counted two and a half.",
+    "Is that a smudge on your hard hat? Shine it."
+  ];
+  /* Cartoon scenes are filled in when the app is built, from acts.txt beside the .webp files. */
+  var SCENES = [];
+
+  var FRAMES = ['run1', 'run2', 'stand', 'talk', 'done'];
+  FRAMES.forEach(function (f) { new Image().src = 'mm-' + f + '.svg'; });
+
+  var box = null, timers = [], url = '';
+  var ENDING = { src: 'mm-ending.webp', secs: 3.9 };       /* the KA-BOOM and hard hat clean-up */
+  function stop() {
+    timers.forEach(clearTimeout); timers = [];
+    if (box) { box.remove(); box = null; }
+    if (url) { URL.revokeObjectURL(url); url = ''; }
+  }
+  window.addEventListener('hashchange', stop);
+  function later(ms, fn) { timers.push(setTimeout(fn, ms)); }
+  function el(tag, cls) { var e = document.createElement(tag); e.className = cls; if (box) box.appendChild(e); return e; }
+  function open() { stop(); box = document.createElement('div'); box.className = 'mm-stage'; document.body.appendChild(box); return box; }
+
+  /* Totally random, only never the same one twice in a row. */
+  function pick() {
+    var n = LINES.length + SCENES.length, last = +(localStorage.getItem('hyBoostLast') || -1), i;
+    do { i = Math.floor(Math.random() * n); } while (n > 1 && i === last);
+    localStorage.setItem('hyBoostLast', i);
+    return i;
+  }
+
+  /* One little act: run on, speak, zoom to the shirt, bounce, explode. */
+  function act(line) {
+    open();
+    var vw = window.innerWidth, vh = window.innerHeight;
+    var unit = 0.9 * vw / 210;                              /* screen pixels per drawing unit, fully zoomed */
+    var floor = vh - 24;
+    var small = Math.min(vh * 0.44, vw * 1.0) / (970 * unit);  /* how small he stands before the zoom */
+    var man = el('img', 'mm-guy');
+    man.alt = 'Magic Man';
+    man.style.width = 660 * unit + 'px';
+    man.style.height = 970 * unit + 'px';
+    man.style.left = (vw - 660 * unit) / 2 + 'px';
+    man.style.top = floor - 930 * unit + 'px';
+    man.onclick = stop;
+    function frame(f) { man.src = 'mm-' + f + '.svg'; }
+    function at(x, y, s) { return 'translate(' + x + 'px,' + y + 'px) scale(' + s + ')'; }
+    function say() {
+      var b = el('p', 'mm-say');
+      b.setAttribute('role', 'status');
+      b.textContent = line;
+      b.style.bottom = vh - floor + 890 * unit * small + 14 + 'px';
+      return b;
+    }
+    var hold = 1900 + line.length * 45;
+
+    if (window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      frame('stand'); man.style.transform = at(0, 0, small); say(); later(hold + 1000, stop); return;
+    }
+
+    var off = -(vw / 2 + 330 * unit * small);
+    frame('run1');
+    man.style.transform = at(0, 0, small);
+    man.animate([{ transform: at(off, 0, small) }, { transform: at(off * 0.66, -26, small) }, { transform: at(off * 0.33, 0, small) },
+      { transform: at(off * 0.12, -20, small) }, { transform: at(0, 0, small) }], { duration: 1300, easing: 'linear' });
+    for (var t = 140, k = 1; t < 1300; t += 140, k++) later(t, frame.bind(null, k % 2 ? 'run2' : 'run1'));
+
+    var bubble;
+    later(1300, function () {
+      frame('stand');
+      man.animate([{ transform: at(0, 0, small) }, { transform: at(0, -40, small) }, { transform: at(0, 0, small) }], { duration: 260 });
+    });
+    later(1600, function () { bubble = say(); });
+    for (var u = 1600, m = 0; u < 2900; u += 170, m++) later(u, frame.bind(null, m % 2 ? 'stand' : 'talk'));
+    later(2900, frame.bind(null, 'stand'));
+
+    var zoomAt = 1600 + hold;
+    var up = vh / 2 - (floor - 388 * unit);                  /* brings the shirt to the middle */
+    later(zoomAt, function () {
+      if (bubble) bubble.remove();
+      frame('done');
+      man.style.transform = at(0, up, 1);
+      man.animate([{ transform: at(0, 0, small) }, { transform: at(0, up, 1) }], { duration: 600, easing: 'ease-in' });
+    });
+    later(zoomAt + 700, function () {                        /* bounce in and out */
+      man.animate([1, 0.72, 1.14, 0.8, 1.08, 1].map(function (s) { return { transform: at(0, up, s) }; }), { duration: 1300, easing: 'ease-in-out' });
+    });
+    later(zoomAt + 2100, function () {
+      man.remove();
+      show(ENDING, 'mm-end', stop);
+    });
+  }
+
+  /* A see-through animation over the page. A new address each time plays it from the start. */
+  function show(s, cls, missing) {
+    var mine = box;
+    fetch(s.src).then(function (r) { if (!r.ok) throw new Error('missing'); return r.blob(); }).then(function (b) {
+      if (box !== mine) return;
+      url = URL.createObjectURL(b);
+      var img = el('img', cls); img.alt = 'Magic Man cartoon'; img.src = url; img.onclick = stop;
+      later(s.secs * 1000, stop);
+    }).catch(function () { if (box === mine) missing(); });
+  }
+
+  /* A finished cartoon scene; if its file is not there, one of his lines instead. */
+  function scene(s) {
+    open();
+    show(s, 'mm-scene', function () { act(LINES[Math.floor(Math.random() * LINES.length)]); });
+  }
+
+  window.hyBoost = function () {
+    var i = pick();
+    if (i < LINES.length) act(LINES[i]); else scene(SCENES[i - LINES.length]);
+  };
+})();

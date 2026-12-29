@@ -224,6 +224,7 @@ body.nd-menu-open{overflow:hidden}
       <button type="button" onclick="openRoadsideEmergencies()">🚨 Roadside</button>
       <button type="button" onclick="hyGo('pay')">📊 Pay</button>
     </div>
+    <button type="button" class="hy-boost" id="hyBoostBtn" onclick="hyBoost()"><img src="mm-face.png" alt=""><span><b>Confidence Boost</b><small>A word from Magic Man</small></span><i aria-hidden="true">✦</i></button>
   </section>
 
   <!-- SCAN: first scan, fills in the trip -->
@@ -2599,5 +2600,6 @@ if ('serviceWorker' in navigator) {
   });
 }
 </script>
+<script src="magic-man.js"></script>
 </body>
 </html>
