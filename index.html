@@ -1121,6 +1121,23 @@ function viewSavedRecords() {
   renderSavedRecordsBody();
   ov.style.display = 'flex';
 }
+function savedTripDay(r) {
+  var list = r ? [r.date, r.departureDate, r.arrivalDate] : [];
+  for (var i = 0; i < list.length; i++) {
+    var s = String(list[i] || '').trim(), m, y, mo, d;
+    if ((m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s))) { y = +m[1]; mo = +m[2]; d = +m[3]; }
+    else if ((m = /^(\d{1,2})[\/-](\d{1,2})[\/-](\d{4}|\d{2})\b/.exec(s))) { mo = +m[1]; d = +m[2]; y = +m[3]; if (y < 100) y += 2000; }
+    else continue;
+    if (mo >= 1 && mo <= 12 && d >= 1 && d <= 31) return y + '-' + ('0' + mo).slice(-2) + '-' + ('0' + d).slice(-2);
+  }
+  return '';
+}
+function savedTripDayText(r) {
+  var k = savedTripDay(r);
+  if (!k) return (r && r.date) || 'No date';
+  var p = k.split('-');
+  return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+}
 function renderSavedRecordsBody() {
   loadSavedRecords();
   var b = document.getElementById('savedRecordsBody');
@@ -1143,8 +1160,8 @@ function renderSavedRecordsBody() {
   h += '<div id="srPushStatus" style="display:none;margin-bottom:12px;padding:10px;background:#fff;border:1px solid #F2C796;border-radius:8px;font-size:13px;color:#6B625A;line-height:1.45;"></div>';
   // Newest trip date first. Same date: last added first. realIdx is the stored position.
   savedRecords.map(function (r, i) { return i; }).sort(function (a, b) {
-    var da = String((savedRecords[a] && savedRecords[a].date) || '');
-    var db = String((savedRecords[b] && savedRecords[b].date) || '');
+    var da = savedTripDay(savedRecords[a]);
+    var db = savedTripDay(savedRecords[b]);
     if (da !== db) return da < db ? 1 : -1;
     return b - a;
   }).forEach(function (realIdx) {
@@ -1156,7 +1173,7 @@ function renderSavedRecordsBody() {
     h += '<input type="checkbox" class="sr-check" data-sr-key="' + String(key).replace(/"/g, '&quot;') + '"' + (checked ? ' checked' : '') + ' onclick="event.stopPropagation(); toggleSavedRecordSelected(this)">';
     h += '<div style="flex:1;min-width:0;cursor:pointer;padding-right:36px;" onclick="loadRecordIntoForm(' + realIdx + '); closeSavedRecords();">';
     h += '<div style="font-family:Rajdhani,sans-serif;font-size:18px;font-weight:700;color:#B35A00;">Pickup #' + (r.pickup || '—') + '</div>';
-    h += '<div style="font-size:13px;color:#6B625A;">' + (r.date || '') + ' • ' + (r.customer || '') + '</div>';
+    h += '<div style="font-size:13px;color:#6B625A;">' + savedTripDayText(r) + ' • ' + (r.customer || '') + '</div>';
     h += '<div style="font-size:13px;color:#1E7B34;margin-top:4px;">Base Pay: $' + (r.basePay || 0).toFixed(2);
     if (ft > 0) h += ' • Fuel: $' + ft.toFixed(2);
     if (r.miles > 0) h += ' • ' + r.miles + ' mi';
