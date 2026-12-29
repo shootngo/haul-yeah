@@ -33,10 +33,35 @@
   function el(tag, cls) { var e = document.createElement(tag); e.className = cls; if (box) box.appendChild(e); return e; }
   function open() { stop(); box = document.createElement('div'); box.className = 'mm-stage'; document.body.appendChild(box); return box; }
 
-  /* Totally random, only never the same one twice in a row. */
+  /* Every other tap is one of the cartoons, and every cartoon is seen before any comes round
+     again. The taps in between are one of his lines, at random. */
+  function unseen() { /* cartoons still to be seen this round, next one first */
+    var l = [];
+    try { l = JSON.parse(localStorage.getItem('hyBoostScenes') || '[]') || []; } catch (e) {}
+    return l.filter(function (n) { return n >= 0 && n < SCENES.length; });
+  }
+  function keep(l) { localStorage.setItem('hyBoostScenes', JSON.stringify(l)); }
+  function newRound() {
+    var l = SCENES.map(function (_, n) { return n; });
+    for (var k = l.length - 1; k > 0; k--) { var j = Math.floor(Math.random() * (k + 1)), t = l[k]; l[k] = l[j]; l[j] = t; }
+    if (l.length > 1 && String(l[0]) === localStorage.getItem('hyBoostSeen')) l.push(l.shift());
+    return l;
+  }
+  /* A cartoon counts as seen once it is on the screen. One that will not load goes to the back. */
+  function seen(n) { keep(unseen().filter(function (x) { return x !== n; })); localStorage.setItem('hyBoostSeen', n); }
+  function putOff(n) { keep(unseen().filter(function (x) { return x !== n; }).concat(n)); }
+  /* Numbers below LINES.length are his lines; the ones after are the cartoons. */
   function pick() {
-    var n = LINES.length + SCENES.length, last = +(localStorage.getItem('hyBoostLast') || -1), i;
-    do { i = Math.floor(Math.random() * n); } while (n > 1 && i === last);
+    var cartoon = SCENES.length > 0 && localStorage.getItem('hyBoostNext') !== 'line', i;
+    localStorage.setItem('hyBoostNext', cartoon ? 'line' : 'cartoon');
+    if (cartoon) {
+      var l = unseen(); if (!l.length) l = newRound();
+      keep(l); i = LINES.length + l[0];
+    } else {
+      var last = +(localStorage.getItem('hyBoostLine') || -1);
+      do { i = Math.floor(Math.random() * LINES.length); } while (LINES.length > 1 && i === last);
+      localStorage.setItem('hyBoostLine', i);
+    }
     localStorage.setItem('hyBoostLast', i);
     return i;
   }
@@ -104,7 +129,7 @@
   }
 
   /* A see-through animation over the page. A new address each time plays it from the start. */
-  function show(s, cls, missing) {
+  function show(s, cls, missing, shown) {
     var mine = box, wait = null;
     /* a cartoon that is not on the phone yet takes a moment to come down */
     if (cls === 'mm-scene') later(500, function () { wait = el('p', 'mm-wait'); wait.textContent = 'Magic Man is on his way...'; });
@@ -113,20 +138,20 @@
       url = URL.createObjectURL(b);
       var img = el('img', cls); img.alt = 'Magic Man cartoon'; img.onclick = stop;
       /* the clock starts once the picture is really on the screen */
-      img.onload = function () { if (box !== mine) return; timers.forEach(clearTimeout); timers = []; if (wait) wait.remove(); later(s.secs * 1000 + 300, stop); };
+      img.onload = function () { if (box !== mine) return; timers.forEach(clearTimeout); timers = []; if (wait) wait.remove(); later(s.secs * 1000 + 300, stop); if (shown) shown(); };
       img.onerror = function () { if (box === mine) missing(); };
       img.src = url;
     }).catch(function () { if (box === mine) missing(); });
   }
 
   /* A finished cartoon scene; if its file is not there, one of his lines instead. */
-  function scene(s) {
+  function scene(n) {
     open();
-    show(s, 'mm-scene', function () { act(LINES[Math.floor(Math.random() * LINES.length)]); });
+    show(SCENES[n], 'mm-scene', function () { putOff(n); act(LINES[Math.floor(Math.random() * LINES.length)]); }, function () { seen(n); });
   }
 
   window.hyBoost = function () {
     var i = pick();
-    if (i < LINES.length) act(LINES[i]); else scene(SCENES[i - LINES.length]);
+    if (i < LINES.length) act(LINES[i]); else scene(i - LINES.length);
   };
 })();
