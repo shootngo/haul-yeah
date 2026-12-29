@@ -617,7 +617,11 @@
   function addBillFiles(list) {
     var files = Array.prototype.slice.call(list || []);
     return files.reduce(function (p, f) {
-      return p.then(function () { return shrink(f, 2000, 0.8).then(keepBill); });
+      var at = files.indexOf(f) + 1;
+      var label = files.length > 1 ? 'Picture ' + at + ' of ' + files.length : 'Your page';
+      return p.then(function () {
+        return shrink(f, 2400, 0.9).then(function (d) { return window.hyCrop(d, label); }).then(function (d) { if (d) return keepBill(d); });
+      });
     }, Promise.resolve()).then(function () { paintBills(); refresh(); }, function () { paintBills(); toast('A picture could not be saved. Check the pages below.'); });
   }
   function pageRow(b, label, sent) {
