@@ -334,6 +334,7 @@ body.nd-menu-open{overflow:hidden}
     <div class="hy-chips" id="hyWhat"></div>
     <div class="fld"><label for="hyAmt">Amount ($)</label><input type="number" id="hyAmt" step="0.01" inputmode="decimal" placeholder="0.00"></div>
     <div id="hyFuelBits">
+      <div class="hy-paid" id="hyPaid"></div>
       <div class="fld"><label for="hyStation">Station name</label><input type="text" id="hyStation"></div>
       <div class="fld"><label for="hyGallons">Gallons pumped (optional)</label><input type="number" id="hyGallons" step="0.001" inputmode="decimal"></div>
     </div>
@@ -349,14 +350,14 @@ body.nd-menu-open{overflow:hidden}
     <button type="button" class="hy-big" onclick="hySaveExpenses()">Save expenses</button>
     <p class="hy-hint">These go to Daniel with everything else from End of trip.</p>
     <details class="hy-details">
-      <summary>⛽ Diesel fill-ups this trip</summary>
-      <p class="hy-hint">Every diesel stop on this trip. It goes to Earnings &amp; Expenses.</p>
+      <summary>⛽ Diesel and fuel receipts (for taxes)</summary>
+      <p class="hy-hint">Every fuel stop on this trip, on your card or Comdata. It goes to Earnings &amp; Expenses. It is not counted as money owed to you and is not sent to Daniel. Receipt pictures stay on this phone.</p>
       <div id="fuelContainer"></div>
       <div class="hy-inline">
         <button type="button" class="hy-ghost" onclick="addFuelEntry()">+ Add fuel entry</button>
         <button type="button" class="hy-ghost" onclick="scanFuelReceipt()">📷 Scan receipt</button>
       </div>
-      <input type="file" id="fuelReceiptInput" accept="image/*" capture="environment" style="display:none" onchange="processFuelReceiptImage(this)">
+      <input type="file" id="fuelReceiptInput" accept="image/*" capture="environment" style="display:none" onchange="hyFuelPicture(this)">
       <div id="fuelScanStatus" style="display:none;margin-top:8px;padding:10px;border:1px solid #F2C796;border-radius:8px;font-size:13px;text-align:center;"></div>
       <div class="fuel-grand-total" id="fuelGrandTotal">Total Fuel: $0.00</div>
     </details>
@@ -395,6 +396,24 @@ body.nd-menu-open{overflow:hidden}
     <a href="earnings.html" class="hy-big">💰 Earnings &amp; expenses</a>
     <button type="button" class="hy-ghost" onclick="ndOpenPayPercent()">💵 My pay percent</button>
     <button type="button" class="hy-ghost" onclick="openBuys()">🧾 Paid it myself list</button>
+    <button type="button" class="hy-ghost" onclick="hyGo('sheets')">📄 Pay sheets</button>
+  </section>
+
+  <!-- PAY SHEETS -->
+  <section class="screen" data-s="sheets">
+    <h2>Pay sheets</h2>
+    <p class="hy-hint">Take every page, not just the cover. They're kept on this phone under your name and year.</p>
+    <div class="fld"><label for="hySheetDate">Date on the pay sheet</label><input type="date" id="hySheetDate"></div>
+    <button type="button" class="hy-big" onclick="hyAddSheet()">📷 Take a picture of a page</button>
+    <button type="button" class="hy-ghost" onclick="hyPickSheets()">🖼️ Pick from gallery</button>
+    <input type="file" id="hySheetCam" accept="image/*" capture="environment" hidden>
+    <input type="file" id="hySheetPick" accept="image/*" multiple hidden>
+    <div id="hySheetList"></div>
+    <div class="hy-card" id="hySheetSend">
+      <p id="hySheetAsk"></p>
+      <div class="hy-paid" id="hySheetOk"><button type="button" data-ok="yes">Yes</button><button type="button" data-ok="no">No</button></div>
+      <p class="hy-hint" id="hySheetState"></p>
+    </div>
   </section>
 
   <!-- FIRST RESPONDER -->
@@ -699,7 +718,7 @@ function saveFormState() {
     const station = entry.querySelector('.fuel-station-input')?.value || "";
     const amount = entry.querySelector('.fuel-amount-input')?.value || "";
     const gallons = entry.querySelector('.fuel-gallons-input')?.value || "";
-    if (station || amount || gallons) state.fuelEntries.push({ station, amount, gallons });
+    if (station || amount || gallons || entry.dataset.rcpt) state.fuelEntries.push(Object.assign({ station, amount, gallons }, hyFuelExtra(entry)));
   });
   try {
     localStorage.setItem(FORM_STORAGE_KEY, JSON.stringify(state));
@@ -972,7 +991,7 @@ function updateReimbTotal(){let t=0;document.querySelectorAll('#reimbContainer i
 let fuelCounter=0;
 function getFuelStations(){try{return JSON.parse(localStorage.getItem('fuelStations')||'{}')}catch(e){return{}}}
 function saveFuelStation(name){if(!name||!name.trim())return;const s=getFuelStations();const k=name.trim();s[k]=(s[k]||0)+1;localStorage.setItem('fuelStations',JSON.stringify(s))}
-function addFuelEntry(prefill){fuelCounter++;const id=fuelCounter;const c=document.getElementById('fuelContainer');const e=document.createElement('div');e.className='fuel-entry';e.id='fuel-entry-'+id;e.innerHTML='<button class="remove-fuel-btn" onclick="removeFuelEntry('+id+')">✕</button><div class="fld"><label>Station Name</label><div class="fuel-station-wrap"><input type="text" class="fuel-station-input" data-id="'+id+'" placeholder="Type station name" autocomplete="off" value="'+(prefill&&prefill.station?prefill.station.replace(/"/g,'&quot;'):'')+'">\n<div class="fuel-station-suggestions" id="fuelSugg-'+id+'"></div></div></div><div class="fld"><label>Amount Spent ($)</label><input type="number" step="0.01" placeholder="0.00" class="fuel-amount-input" data-id="'+id+'" value="'+(prefill&&prefill.amount?prefill.amount:'')+'" oninput="updateFuelGrandTotal()"></div><div class="fld" style="margin-bottom:0"><label>Gallons Pumped (optional)</label><input type="number" step="0.01" placeholder="0.00" class="fuel-gallons-input" data-id="'+id+'" value="'+(prefill&&prefill.gallons?prefill.gallons:'')+'" style="font-size:18px"></div>';c.appendChild(e);setupStationAutocomplete(e.querySelector('.fuel-station-input'),e.querySelector('.fuel-station-suggestions'));ndAttachVoiceInput(e.querySelector('.fuel-station-input'));ndAttachVoiceInput(e.querySelector('.fuel-amount-input'),{numericOnly:true});ndAttachVoiceInput(e.querySelector('.fuel-gallons-input'),{numericOnly:true});updateFuelGrandTotal()}
+function addFuelEntry(prefill){fuelCounter++;const id=fuelCounter;const c=document.getElementById('fuelContainer');const e=document.createElement('div');e.className='fuel-entry';e.id='fuel-entry-'+id;e.innerHTML='<button class="remove-fuel-btn" onclick="removeFuelEntry('+id+')">✕</button><div class="fld"><label>Station Name</label><div class="fuel-station-wrap"><input type="text" class="fuel-station-input" data-id="'+id+'" placeholder="Type station name" autocomplete="off" value="'+(prefill&&prefill.station?prefill.station.replace(/"/g,'&quot;'):'')+'">\n<div class="fuel-station-suggestions" id="fuelSugg-'+id+'"></div></div></div><div class="fld"><label>Amount Spent ($)</label><input type="number" step="0.01" placeholder="0.00" class="fuel-amount-input" data-id="'+id+'" value="'+(prefill&&prefill.amount?prefill.amount:'')+'" oninput="updateFuelGrandTotal()"></div><div class="fld" style="margin-bottom:0"><label>Gallons Pumped (optional)</label><input type="number" step="0.01" placeholder="0.00" class="fuel-gallons-input" data-id="'+id+'" value="'+(prefill&&prefill.gallons?prefill.gallons:'')+'" style="font-size:18px"></div>';c.appendChild(e);if(window.hyFuelDecorate)hyFuelDecorate(e,prefill);setupStationAutocomplete(e.querySelector('.fuel-station-input'),e.querySelector('.fuel-station-suggestions'));ndAttachVoiceInput(e.querySelector('.fuel-station-input'));ndAttachVoiceInput(e.querySelector('.fuel-amount-input'),{numericOnly:true});ndAttachVoiceInput(e.querySelector('.fuel-gallons-input'),{numericOnly:true});updateFuelGrandTotal()}
 function removeFuelEntry(id){const e=document.getElementById('fuel-entry-'+id);if(e)e.remove();updateFuelGrandTotal()}
 function updateFuelGrandTotal(){let t=0;document.querySelectorAll('.fuel-amount-input').forEach(i=>t+=parseFloat(i.value)||0);document.getElementById('fuelGrandTotal').textContent='Total Fuel: $'+t.toFixed(2)}
 function setupStationAutocomplete(input,sugg){if(!input)return;input.addEventListener('input',function(){const v=input.value.toLowerCase().trim();const s=getFuelStations();const m=Object.keys(s).filter(x=>v===''||x.toLowerCase().includes(v)).sort((a,b)=>s[b]-s[a]).slice(0,6);if(m.length===0){sugg.classList.remove('show');return}sugg.innerHTML=m.map(x=>'<div class="fuel-station-suggestion" data-station="'+x.replace(/"/g,'&quot;')+'">'+x+'<span class="uses">x'+s[x]+'</span></div>').join('');sugg.classList.add('show');sugg.querySelectorAll('.fuel-station-suggestion').forEach(el=>{el.addEventListener('click',function(){input.value=el.dataset.station;sugg.classList.remove('show');updateFuelGrandTotal()})})});input.addEventListener('focus',function(){if(input.value==='')input.dispatchEvent(new Event('input'))});input.addEventListener('blur',function(){setTimeout(()=>sugg.classList.remove('show'),200)})}
@@ -1002,7 +1021,7 @@ function processFuelReceiptImage(input){
   };
   reader.readAsDataURL(file);
 }
-function collectFuelEntries(){const e=[];document.querySelectorAll('.fuel-entry').forEach(en=>{const s=en.querySelector('.fuel-station-input').value.trim();const a=parseFloat(en.querySelector('.fuel-amount-input').value)||0;const g=parseFloat(en.querySelector('.fuel-gallons-input').value)||0;if(s||a>0||g>0)e.push({station:s,amount:a,gallons:g})});return e}
+function collectFuelEntries(){const e=[];document.querySelectorAll('.fuel-entry').forEach(en=>{const s=en.querySelector('.fuel-station-input').value.trim();const a=parseFloat(en.querySelector('.fuel-amount-input').value)||0;const g=parseFloat(en.querySelector('.fuel-gallons-input').value)||0;if(s||a>0||g>0||en.dataset.rcpt)e.push(Object.assign({station:s,amount:a,gallons:g},hyFuelExtra(en)))});return e}
 function collectRecordFromForm(){
   const f = collectFuelEntries();
   const r = {

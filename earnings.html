@@ -809,7 +809,7 @@ function buildModalBody(r){
   const fT = eeFuelTotal(r);
   if (fT > 0 || (r.fuelEntries && r.fuelEntries.length > 0)){
     let rows = (r.fuelEntries || []).filter(f => (parseFloat(f.amount)||0) > 0 || f.station).map(f =>
-      '<div class="row entry"><span class="station">' + (f.station || 'Unknown station') + '</span><span class="amount">' + eeFmtMoney(parseFloat(f.amount)||0) + '</span></div>').join('');
+      '<div class="row entry"><span class="station">' + (f.station || 'Unknown station') + (f.paid ? ' (' + f.paid + ')' : '') + '</span><span class="amount">' + eeFmtMoney(parseFloat(f.amount)||0) + '</span></div>').join('');
     body.insertAdjacentHTML('beforeend',
       '<div class="ee-section-title">Fuel <span class="badge">FROM DISPATCH</span></div>' +
       '<div class="ee-fuel-card">' + rows + '<div class="row total-row"><span class="label">Total Fuel</span><span class="value">' + eeFmtMoney(fT) + '</span></div></div>');
@@ -1070,11 +1070,14 @@ function exportCSV(){
       (parseFloat(wd.eld)||0).toFixed(2), (parseFloat(wd.prepass)||0).toFixed(2),
       (parseFloat(wd.trailer)||0).toFixed(2), cu.toFixed(2), tt.toFixed(2)]);
   });
+  blocks.push([], ['Fuel Receipts'], ['Date','Pickup #','For','Station','Gallons','Amount','Paid With','Picture Kept']);
+  yr.forEach(r => (r.fuelEntries || []).forEach(f => blocks.push([csvEsc(r.date), csvEsc(r.pickup), csvEsc(f.kind || 'Diesel'), csvEsc(f.station),
+    (parseFloat(f.gallons)||0).toFixed(3), (parseFloat(f.amount)||0).toFixed(2), csvEsc(f.paid || 'not picked'), f.rcpt ? 'yes' : 'no'])));
   const csv = blocks.map(r => r.join(',')).join('\n');
   const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = 'frank-mulkey-' + y + '-pay-audit.csv';
+  a.href = url; a.download = (String(localStorage.getItem('currentDriver') || 'driver').toLowerCase().replace(/[^a-z0-9]+/g, '-')) + '-' + y + '-pay-audit.csv';
   document.body.appendChild(a); a.click(); document.body.removeChild(a);
   URL.revokeObjectURL(url); closeEEExport();
 }

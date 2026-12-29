@@ -174,3 +174,10 @@ small.hy-mini{width:auto;height:auto;border:0;font-size:12px;color:var(--hy-mute
 /* version number beside the name */
 .hy-title b{white-space:nowrap;font-size:clamp(20px,6.4vw,28px)}
 .hy-title b small{font-size:14px;font-weight:700;letter-spacing:0;margin-left:6px}
+.hy-keep{display:block;text-align:center;text-decoration:none;margin-top:8px}
+.fuel-entry .hy-fuel-pic{display:block;margin:10px auto 0}
+
+.hy-paid{display:flex;align-items:center;gap:8px;margin:10px 0 2px}
+.hy-paid span{font-weight:700;font-size:14px}
+.hy-paid button{flex:1;padding:12px 6px;border:2px solid #F2C796;border-radius:8px;background:#fff;color:#24201C;font-weight:700;font-size:15px}
+.hy-paid button[aria-pressed="true"]{background:#B35A00;border-color:#B35A00;color:#fff}

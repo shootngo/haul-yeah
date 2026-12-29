@@ -131,7 +131,9 @@
 
   /* Corners as fractions of the picture. sure = the outline is worth trusting.
      full = the paper already fills the picture. */
-  function findPaper(img) {
+  /* opts.receipt: a narrow slip can be a small part of the picture. */
+  function findPaper(img, opts) {
+    var receipt = !!(opts && opts.receipt), least = receipt ? 0.05 : 0.1, smallest = receipt ? 0.08 : 0.2;
     var k = Math.min(1, WORK / Math.max(img.width, img.height));
     var w = Math.max(8, Math.round(img.width * k)), h = Math.max(8, Math.round(img.height * k));
     var c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -141,11 +143,13 @@
     var tries = [2, 5], best = null;
     for (var t = 0; t < tries.length; t++) {
       /* cut thin bridges to other bright things, then close gaps left by print */
-      var m = spread(spread(pm.mask, w, h, tries[t], 0), w, h, tries[t], 1);
-      m = spread(spread(m, w, h, 4, 1), w, h, 4, 0);
-      m = fillHoles(m, w, h);
+      var m = fillHoles(spread(spread(pm.mask, w, h, 4, 1), w, h, 4, 0), w, h);
+      m = spread(spread(m, w, h, tries[t], 0), w, h, tries[t], 1);
       var big = largest(m, w, h);
-      if (big.size < w * h * 0.1) continue;
+      if (big.size < w * h * least) continue;
+      /* another sizable light patch may be the rest of a creased or shaded sheet */
+      var lit = 0; for (var z = 0; z < w * h; z++) lit += m[z];
+      var rest = (lit - big.size) / big.size;
       var edge = [];
       for (var y = 0; y < h; y++) for (var x = 0; x < w; x++) {
         var i = y * w + x;
@@ -160,7 +164,7 @@
       var contrast = ni && no ? inside / ni - outside / no : 0;
       var square = angles(q).every(function (a) { return a > 60 && a < 120; });
       var score = solid - Math.max(0, bulge - 1);
-      if (!best || score > best.score) best = { q: q, share: share, solid: solid, bulge: bulge, contrast: contrast, square: square, score: score };
+      if (!best || score > best.score) best = { q: q, share: share, solid: solid, bulge: bulge, contrast: contrast, square: square, score: score, rest: rest };
     }
     if (!best) return { quad: WHOLE, sure: false, full: false };
     if (best.share > 0.93) return { quad: WHOLE, sure: true, full: true };
@@ -170,8 +174,9 @@
     var quad = best.q.map(function (p) {
       return [Math.max(0, Math.min(1, (p[0] + (p[0] - cx) * 0.012) / (w - 1))), Math.max(0, Math.min(1, (p[1] + (p[1] - cy) * 0.012) / (h - 1)))];
     });
-    var sure = best.share > 0.2 && best.solid > 0.9 && best.bulge < 1.08 && best.contrast > 40 && best.square;
-    return { quad: sure ? quad : [[0.06, 0.06], [0.94, 0.06], [0.94, 0.94], [0.06, 0.94]], sure: sure, full: false };
+    var sure = best.share > smallest && best.solid > 0.9 && best.bulge < 1.08 && best.contrast > 40 && best.square && best.rest < 0.12;
+    /* not sure: start with the whole picture, so nothing is lost by tapping Use this */
+    return { quad: sure ? quad : WHOLE, sure: sure, full: false };
   }
 
   /* Pull the four-cornered area out of the picture as a straight rectangle. */
@@ -237,8 +242,8 @@
         '<button type="button" class="hy-ghost" data-do="cancel">Cancel this one</button></div>';
       box.querySelector('b').textContent = label;
       box.querySelector('p').textContent = found.full ? 'I didn\'t find a background to cut. If there is one, drag the dots to the paper.'
-        : found.sure ? 'Check the outline. If any of the bill is outside it, drag that dot.'
-          : 'I can\'t see the edges for sure. Drag the dots to the corners of the bill.';
+        : found.sure ? 'Check the outline, top to bottom. If any of the paper is outside it, drag that dot.'
+          : 'I can\'t see the edges for sure, so the whole picture is kept unless you drag the dots in.';
       document.body.appendChild(box);
       var stage = box.querySelector('.hy-crop-stage'), pic = box.querySelector('.hy-crop-pic'), cv = pic.querySelector('canvas');
       var dots = box.querySelectorAll('i'), poly = box.querySelector('polygon'), shade = box.querySelector('path'), loupe = box.querySelector('.hy-crop-loupe');
@@ -299,13 +304,13 @@
 
   /* data: the picture as taken. Resolves the picture to keep, or '' to drop it.
      If anything here fails, the picture is kept as it was taken. */
-  window.hyCrop = function (data, label) {
+  window.hyCrop = function (data, label, opts) {
     return load(data).then(function (img) {
       var found;
-      try { found = findPaper(img); }
+      try { found = findPaper(img, opts); }
       catch (e) { console.error('Edge finding failed', e); found = { quad: WHOLE, sure: false, full: false }; }
       return review(img, found, label);
     });
   };
-  window.hyFindPaper = function (data) { return load(data).then(findPaper); };
+  window.hyFindPaper = function (data, opts) { return load(data).then(function (img) { return findPaper(img, opts); }); };
 }());

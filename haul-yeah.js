@@ -33,6 +33,7 @@
     $('hyMenuBtn').hidden = s !== 'home';
     $('hyHomeBtn').hidden = s === 'home';
     refresh();
+    if (s === 'sheets') paintSheets();
     window.scrollTo(0, 0);
   }
   window.hyGo = function (s) {
@@ -220,21 +221,123 @@
   function paintWhat() {
     $('hyWhat').innerHTML = WHAT.map(function (w) { return '<button type="button" aria-pressed="' + (w === what) + '" data-what="' + w + '">' + w + '</button>'; }).join('');
     $('hyFuelBits').hidden = !/fuel|Gas/.test(what);
+    $('hyPaid').innerHTML = cardButtons(lastCard());
   }
+
+  /* ── Diesel receipts: the driver's own cost, kept for taxes ──────────── */
+  var CARDS = ['My card', 'Comdata'];
+  function lastCard() { return localStorage.getItem('hyPaidWith') === 'Comdata' ? 'Comdata' : 'My card'; }
+  function cardButtons(picked) {
+    return '<span>Paid with</span>' + CARDS.map(function (c) { return '<button type="button" data-card="' + c + '" aria-pressed="' + (c === picked) + '">' + c + '</button>'; }).join('');
+  }
+  window.hyFuelExtra = function (entry) {
+    var x = {};
+    ['rcpt', 'paid', 'kind'].forEach(function (k) { if (entry.dataset[k]) x[k] = entry.dataset[k]; });
+    return x;
+  };
+  window.hyFuelDecorate = function (entry, f) {
+    var picked = f ? (f.paid || '') : lastCard();
+    if (picked) entry.dataset.paid = picked;
+    if (f && f.kind) {
+      entry.dataset.kind = f.kind;
+      var k = document.createElement('p'); k.className = 'hy-hint'; k.textContent = f.kind; entry.appendChild(k);
+    }
+    var row = document.createElement('div'); row.className = 'hy-paid'; row.innerHTML = cardButtons(picked);
+    row.onclick = function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      entry.dataset.paid = b.dataset.card;
+      localStorage.setItem('hyPaidWith', b.dataset.card);
+      row.innerHTML = cardButtons(b.dataset.card);
+      window.saveFormState();
+    };
+    entry.appendChild(row);
+    if (f && f.rcpt) window.hyFuelThumb(entry, f.rcpt);
+  };
+  window.hyFuelThumb = function (entry, id) {
+    entry.dataset.rcpt = id;
+    var old = entry.querySelector('.hy-fuel-pic'); if (old) old.remove();
+    var img = document.createElement('img'); img.className = 'hy-thumb hy-fuel-pic'; img.alt = 'Fuel receipt';
+    img.onclick = function () {
+      window.hyPaperShowId(id, ['fuel', val('td'), val('pki'), entry.dataset.paid || ''].filter(Boolean).join(' '));
+    };
+    rcptGet(id).then(function (d) { if (d) img.src = d; else img.alt = 'Receipt picture is on the phone that took it'; });
+    entry.appendChild(img);
+  };
+  /* A fuel line for a new receipt: the first untouched one, or one more. */
+  function blankFuelEntry() {
+    var spare = Array.prototype.filter.call(document.querySelectorAll('.fuel-entry'), function (e) {
+      return !e.dataset.rcpt && !Array.prototype.some.call(e.querySelectorAll('input'), function (i) { return i.value; });
+    })[0];
+    if (spare) return spare;
+    window.addFuelEntry();
+    return $('fuelContainer').lastElementChild;
+  }
+  function readDiesel(data) {
+    var key = localStorage.getItem('geminiApiKey');
+    if (!key) return Promise.reject(new Error('no key'));
+    var prompt = 'This is a fuel receipt photo. Extract: station name (brand/chain name like Pilot, Love\'s, Shell, etc.), total dollar amount paid, and gallons pumped. Return ONLY valid JSON: {"station":"...","amount":0.00,"gallons":0.00}. Use 0 for any field you cannot read clearly.';
+    return fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + key, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: 'image/jpeg', data: data.split(',')[1] } }] }], generationConfig: { responseMimeType: 'application/json' } })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      var p = JSON.parse(d.candidates[0].content.parts[0].text);
+      if (!p.station && !p.amount) throw new Error('unreadable');
+      return p;
+    });
+  }
+  window.hyFuelPicture = function (input) {
+    var f = input.files && input.files[0]; if (!f) return;
+    var status = $('fuelScanStatus');
+    function say(t) { status.style.display = 'block'; status.textContent = t; }
+    shrink(f, 2400, 0.9).then(function (d) { return window.hyCrop(d, 'Diesel receipt', { receipt: true }); }).then(function (pic) {
+      if (!pic) return;
+      var id = 'FUEL-' + Date.now();
+      return rcptPut(id, pic).then(function () {
+        var entry = blankFuelEntry();
+        window.hyFuelThumb(entry, id);
+        saveTripQuietly();
+        say('Picture kept. Reading it...');
+        return readDiesel(pic).then(function (p) {
+          var set = function (sel, v) { var i = entry.querySelector(sel); if (v && !i.value) i.value = v; };
+          set('.fuel-station-input', p.station); set('.fuel-amount-input', p.amount); set('.fuel-gallons-input', p.gallons);
+          window.updateFuelGrandTotal(); saveTripQuietly();
+          say('Picture kept and read. Check the numbers.');
+        }, function () { say('Picture kept. Type in the station and amount.'); });
+      }, function () { say('The picture could not be saved. Storage may be full.'); });
+    }, function () { say('That picture would not open. Try again.'); });
+  };
 
   /* Returns true if something typed in the boxes was added. */
   function addTyped() {
     var amt = num(val('hyAmt'));
     if (!(amt > 0)) return Promise.resolve(false);
-    var bits = [what];
-    if (/fuel|Gas/.test(what)) {
+    var bits = [what], fuel = /fuel|Gas/.test(what), card = fuel ? lastCard() : '';
+    if (fuel) {
       if (val('hyStation').trim()) bits.push(val('hyStation').trim());
       if (num(val('hyGallons'))) bits.push(num(val('hyGallons')) + ' gal');
     }
     if (val('hyExpNote').trim()) bits.push(val('hyExpNote').trim());
     var pic = pending;
     var id = pic ? 'RCPT-' + Date.now() : '';
+    var station = val('hyStation').trim(), gallons = num(val('hyGallons')), note = val('hyExpNote').trim();
+    function clear() {
+      ['hyAmt', 'hyStation', 'hyGallons', 'hyExpNote'].forEach(function (f) { $(f).value = ''; });
+      pending = ''; preview(); refresh();
+    }
     return (pic ? rcptPut(id, pic).catch(function () { id = ''; toast('The receipt picture could not be saved. The amount was.'); }) : Promise.resolve()).then(function () {
+      if (card === 'Comdata') {
+        var entry = blankFuelEntry();
+        entry.querySelector('.fuel-station-input').value = station;
+        entry.querySelector('.fuel-amount-input').value = amt.toFixed(2);
+        if (gallons) entry.querySelector('.fuel-gallons-input').value = gallons;
+        entry.dataset.paid = card; entry.dataset.kind = [what, note].filter(Boolean).join(' - ');
+        entry.querySelector('.hy-paid').innerHTML = cardButtons(card);
+        var tag = document.createElement('p'); tag.className = 'hy-hint'; tag.textContent = entry.dataset.kind; entry.appendChild(tag);
+        if (id) window.hyFuelThumb(entry, id);
+        window.updateFuelGrandTotal(); saveTripQuietly(); clear();
+        return 'comdata';
+      }
+      if (card) bits.push('my card');
       window.addReimbRow();
       var row = $('reimbContainer').lastElementChild;
       row.querySelector('input[type="text"]').value = bits.join(' - ');
@@ -242,13 +345,14 @@
       if (id) row.dataset.rcpt = id;
       window.updateReimbTotal();
       window.saveFormState();
-      ['hyAmt', 'hyStation', 'hyGallons', 'hyExpNote'].forEach(function (f) { $(f).value = ''; });
-      pending = ''; preview(); refresh();
+      clear();
       return true;
     });
   }
   window.hyAddExpense = function () {
-    addTyped().then(function (ok) { toast(ok ? 'Added. Put in the next one.' : 'Put in an amount first.'); });
+    addTyped().then(function (ok) {
+      toast(ok === 'comdata' ? 'Comdata: kept with your fuel receipts, not counted as owed.' : ok ? 'Added. Put in the next one.' : 'Put in an amount first.');
+    });
   };
   /* Saves the whole trip when it has a pickup number; otherwise it waits on the form. */
   function saveTripQuietly() {
@@ -259,7 +363,7 @@
   }
   window.hySaveExpenses = function () {
     addTyped().then(function () {
-      if (!owedItems().length) { toast('Nothing to save yet.'); return; }
+      if (!owedItems().length && !window.collectFuelEntries().length) { toast('Nothing to save yet.'); return; }
       var r = saveTripQuietly();
       toast(r === 'saved' ? 'Saved with the trip.' : r === 'form' ? 'Kept on this trip. Add the pickup number to file it.' : 'Could not save. Storage may be full.');
     });
@@ -593,17 +697,148 @@
       return fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ code: code, driver: localStorage.getItem('currentDriver') || '', action: 'packet', data: { pickup: item.pickup, date: item.date, name: item.name, pdf: b64 } })
+        body: JSON.stringify({ code: code, driver: localStorage.getItem('currentDriver') || '', action: 'packet', data: { kind: item.kind || '', pickup: item.pickup, date: item.date, name: item.name, pdf: b64 } })
       }).then(function (r) { return r.ok ? r.json() : null; }).then(function (reply) { return !!(reply && reply.ok); });
     }).then(function (done) {
       flushing = false;
       if (!done) return;
       saveQueue(queue().filter(function (x) { return x.id !== item.id; }));
       rcptDrop(item.id);
+      if (item.kind === 'paysheet') sheetsSent(item.pages || []);
       flush();
     }, function () { flushing = false; });
   }
   window.hyFlush = flush;
+
+  /* ── Pay sheets ──────────────────────────────────────────────────────── */
+  /* A driver's own pay. Pictures stay on this phone, filed by name, year and date;
+     a copy goes to the drop box only after the driver says yes. */
+  function sheets() { try { return JSON.parse(localStorage.getItem('hyPaySheets') || '[]') || []; } catch (e) { return []; } }
+  function saveSheets(l) { localStorage.setItem('hyPaySheets', JSON.stringify(l)); }
+  function sheetDates() {
+    var by = {};
+    sheets().forEach(function (p) { (by[p.date] || (by[p.date] = [])).push(p); });
+    return Object.keys(by).sort().reverse().map(function (d) { return { date: d, pages: by[d] }; });
+  }
+  function sheetName(date, driver) {
+    var who = String(driver || localStorage.getItem('currentDriver') || 'Driver').replace(/[^A-Za-z0-9]+/g, ' ').trim().slice(0, 24) || 'Driver';
+    return 'Paysheet ' + who + ' ' + date.slice(0, 4) + ' ' + date + '.pdf';
+  }
+  function shortDate(d) {
+    var p = d.split('-');
+    return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+  }
+  function sheetPdf(pages) {
+    return Promise.all(pages.map(function (p) { return rcptGet(p.id); })).then(function (datas) {
+      datas = datas.filter(Boolean);
+      if (!datas.length) throw new Error('no pictures');
+      var bytes = datas.reduce(function (n, d) { return n + d.length * 0.75; }, 0);
+      return (bytes < 8e6 ? Promise.resolve(datas) : Promise.all(datas.map(function (d) { return smaller(d, 1300); }))).then(function (use) {
+        var name = sheetName(pages[0].date, pages[0].driver);
+        return new File([makePdf(use)], name, { type: 'application/pdf' });
+      });
+    });
+  }
+  function sheetSay() { return window.hyPrivate().dropOwner || 'the owner of the drop box'; }
+  function paintSheets() {
+    var box = $('hySheetList'); if (!box) return;
+    if (!$('hySheetDate').value) $('hySheetDate').value = window.ctNow().date;
+    var list = sheetDates();
+    box.replaceChildren();
+    var year = '';
+    list.forEach(function (g) {
+      if (g.date.slice(0, 4) !== year) {
+        year = g.date.slice(0, 4);
+        var h = document.createElement('h3'); h.textContent = year; box.appendChild(h);
+      }
+      var card = document.createElement('div'); card.className = 'hy-card';
+      var title = document.createElement('p');
+      var waiting = g.pages.some(function (p) { return !p.sent; });
+      title.textContent = shortDate(g.date) + ', ' + g.pages.length + (g.pages.length === 1 ? ' page' : ' pages') + (waiting ? '' : ', in the drop box');
+      card.appendChild(title);
+      g.pages.forEach(function (p, i) {
+        var row = document.createElement('div'); row.className = 'hy-paper';
+        var img = document.createElement('img'); img.className = 'hy-page'; img.alt = 'Page ' + (i + 1);
+        rcptGet(p.id).then(function (d) { if (d) img.src = d; });
+        img.onclick = function () { window.hyPaperShowId(p.id, 'Paysheet ' + g.date + ' page ' + (i + 1)); };
+        var text = document.createElement('div'); text.style.flex = '1'; text.textContent = 'Page ' + (i + 1);
+        var del = document.createElement('button'); del.type = 'button'; del.textContent = '✕';
+        del.onclick = function () {
+          if (!confirm('Remove this page?')) return;
+          saveSheets(sheets().filter(function (x) { return x.id !== p.id; }));
+          rcptDrop(p.id); paintSheets(); queueSheets(g.date);
+        };
+        row.append(img, text, del); card.appendChild(row);
+      });
+      var send = document.createElement('button'); send.type = 'button'; send.className = 'hy-ghost'; send.textContent = '📤 Send or save a copy';
+      send.onclick = function () { shareSheet(g.pages); };
+      card.appendChild(send);
+      box.appendChild(card);
+    });
+    var ok = localStorage.getItem('hyPayOk') === 'yes';
+    $('hySheetAsk').textContent = 'May a copy of your pay sheets go to ' + sheetSay() + ' through the drop box, for checking?';
+    Array.prototype.forEach.call($('hySheetOk').querySelectorAll('button'), function (b) { b.setAttribute('aria-pressed', String((b.dataset.ok === 'yes') === ok)); });
+    $('hySheetState').textContent = !dropBoxOn() ? 'The drop box isn\'t set up on this phone, so nothing goes by itself. Use Send or save a copy.'
+      : ok ? 'Yes: they go by themselves when there is signal.' : 'No: they stay on this phone.';
+  }
+  function shareSheet(pages) {
+    sheetPdf(pages).then(function (file) {
+      function keep() { download(file); alert('Saved to your Downloads as ' + file.name + '. You can attach it to a text or an email.'); }
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        return navigator.share({ files: [file], title: file.name }).catch(function (e) { if (!e || e.name !== 'AbortError') keep(); });
+      }
+      keep();
+    }).catch(function () { toast('Could not put that pay sheet together.'); });
+  }
+  /* Lines up the drop box copy for every date (or the one given) that has a page not yet there. */
+  function queueSheets(only) {
+    if (localStorage.getItem('hyPayOk') !== 'yes' || !dropBoxOn()) return Promise.resolve();
+    return sheetDates().filter(function (g) {
+      return only ? g.date === only : g.pages.some(function (p) { return !p.sent; });
+    }).reduce(function (chain, g) {
+      return chain.then(function () {
+        var id = 'Q-PAY-' + g.date;
+        return sheetPdf(g.pages).then(function (file) {
+          return new Promise(function (res, rej) {
+            var f = new FileReader();
+            f.onload = function () { res(f.result.split(',')[1]); };
+            f.onerror = rej;
+            f.readAsDataURL(file);
+          }).then(function (b64) { return rcptPut(id, b64); }).then(function () {
+            var l = queue().filter(function (x) { return x.id !== id; });
+            l.push({ id: id, kind: 'paysheet', date: g.date, pickup: '', name: file.name, pages: g.pages.map(function (p) { return p.id; }) });
+            saveQueue(l); flush();
+          });
+        }).catch(function () {});
+      });
+    }, Promise.resolve());
+  }
+  function sheetsSent(ids) {
+    saveSheets(sheets().map(function (p) { if (ids.indexOf(p.id) >= 0) p.sent = window.ctNow().date; return p; }));
+    if (current() === 'sheets') paintSheets();
+  }
+  window.hyAddSheet = function () { $('hySheetCam').value = ''; $('hySheetCam').click(); };
+  window.hyPickSheets = function () { $('hySheetPick').value = ''; $('hySheetPick').click(); };
+  function addSheetFiles(list) {
+    var files = Array.prototype.slice.call(list || []);
+    var date = val('hySheetDate') || window.ctNow().date;
+    var driver = localStorage.getItem('currentDriver') || '';
+    var added = 0;
+    return files.reduce(function (chain, f, i) {
+      return chain.then(function () {
+        return shrink(f, 2400, 0.9)
+          .then(function (d) { return window.hyCrop(d, files.length > 1 ? 'Page ' + (i + 1) + ' of ' + files.length : 'Pay sheet page'); })
+          .then(function (d) {
+            if (!d) return;
+            var id = 'PAY-' + Date.now() + '-' + i;
+            return rcptPut(id, d).then(function () {
+              var l = sheets(); l.push({ id: id, date: date, driver: driver, sent: '' }); saveSheets(l); added++; paintSheets();
+            });
+          });
+      });
+    }, Promise.resolve()).then(function () { if (added) return queueSheets(date); },
+      function () { paintSheets(); toast('A picture could not be saved. Check the pages below.'); });
+  }
 
   /* ── Scan (first scan of the bill) ───────────────────────────────────── */
   window.hyGallery = function () { window.openBolScanner(); window.pickBolGallery(); };
@@ -989,14 +1224,16 @@
     var i = $('hyPaperInput'); i.value = ''; i.click();
   };
   window.hyPaperShow = function (id) { window.hyPaperShowId('PAPER-' + id); };
-  window.hyPaperShowId = function (key) {
+  window.hyPaperShowId = function (key, name) {
     rcptGet(key).then(function (d) {
       if (!d) return;
       var o = document.createElement('div'); o.className = 'hy-viewer';
       var img = document.createElement('img'); img.src = d; img.alt = 'Saved paper';
       var b = document.createElement('button'); b.type = 'button'; b.className = 'hy-big'; b.textContent = 'Close';
       b.onclick = function () { o.remove(); };
-      o.append(b, img); document.body.appendChild(o);
+      var keep = document.createElement('a'); keep.className = 'hy-ghost hy-keep'; keep.textContent = 'Save a copy to this phone';
+      keep.href = d; keep.download = String(name || key).replace(/[^A-Za-z0-9]+/g, '-') + '.jpg';
+      o.append(b, keep, img); document.body.appendChild(o);
     });
   };
   function paperRows(prefix) {
@@ -1240,13 +1477,30 @@
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') flush(); });
     setInterval(flush, 60000);
     setTimeout(flush, 3000);
+    $('hyPaid').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      localStorage.setItem('hyPaidWith', b.dataset.card);
+      $('hyPaid').innerHTML = cardButtons(b.dataset.card);
+    });
+    ['hySheetCam', 'hySheetPick'].forEach(function (id) {
+      $(id).addEventListener('change', function () { addSheetFiles(this.files); });
+    });
+    $('hySheetOk').addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      localStorage.setItem('hyPayOk', b.dataset.ok);
+      if (b.dataset.ok === 'yes') queueSheets();
+      else saveQueue(queue().filter(function (x) { return x.kind !== 'paysheet'; }));
+      paintSheets();
+    });
+    setTimeout(queueSheets, 4000);
     $('hyWhat').addEventListener('click', function (e) {
       var b = e.target.closest('button'); if (!b) return;
       what = b.dataset.what; paintWhat();
     });
     $('hyRcptInput').addEventListener('change', function () {
       var f = this.files && this.files[0]; if (!f) return;
-      shrink(f).then(function (d) { pending = d; preview(); }, function () { toast('That picture would not open. Try again.'); });
+      shrink(f, 2400, 0.9).then(function (d) { return window.hyCrop(d, 'Receipt', { receipt: true }); })
+        .then(function (d) { if (d) { pending = d; preview(); } }, function () { toast('That picture would not open. Try again.'); });
     });
     var pi = document.createElement('input');
     pi.type = 'file'; pi.accept = 'image/*'; pi.id = 'hyPaperInput'; pi.hidden = true;
