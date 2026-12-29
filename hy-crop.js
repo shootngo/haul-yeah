@@ -129,24 +129,145 @@
 
   var WHOLE = [[0, 0], [1, 0], [1, 1], [0, 1]];
 
-  /* Corners as fractions of the picture. sure = the outline is worth trusting.
-     full = the paper already fills the picture. */
-  /* opts.receipt: a narrow slip can be a small part of the picture. */
-  function findPaper(img, opts) {
-    var receipt = !!(opts && opts.receipt), least = receipt ? 0.05 : 0.1, smallest = receipt ? 0.08 : 0.2;
-    var k = Math.min(1, WORK / Math.max(img.width, img.height));
-    var w = Math.max(8, Math.round(img.width * k)), h = Math.max(8, Math.round(img.height * k));
-    var c = document.createElement('canvas'); c.width = w; c.height = h;
-    var g = c.getContext('2d', { willReadFrequently: true });
-    g.drawImage(img, 0, 0, w, h);
-    var pm = paperMask(g.getImageData(0, 0, w, h).data, w, h);
-    var tries = [2, 5], best = null;
-    for (var t = 0; t < tries.length; t++) {
+  /* The background is what the picture's border runs into without a sharp step. This works on
+     pale backgrounds, where paper is only a little brighter than what is around it. */
+  function flood(gray, w, h, step) {
+    var bg = new Uint8Array(w * h), stack = [], x, y;
+    function seed(i) { if (!bg[i]) { bg[i] = 1; stack.push(i); } }
+    for (x = 1; x < w - 1; x++) { seed(w + x); seed((h - 2) * w + x); }
+    for (y = 1; y < h - 1; y++) { seed(y * w + 1); seed(y * w + w - 2); }
+    while (stack.length) {
+      var i = stack.pop(); x = i % w; y = (i / w) | 0;
+      var v = gray[i];
+      if (x > 1 && !bg[i - 1] && Math.abs(gray[i - 1] - v) <= step) seed(i - 1);
+      if (x < w - 2 && !bg[i + 1] && Math.abs(gray[i + 1] - v) <= step) seed(i + 1);
+      if (y > 1 && !bg[i - w] && Math.abs(gray[i - w] - v) <= step) seed(i - w);
+      if (y < h - 2 && !bg[i + w] && Math.abs(gray[i + w] - v) <= step) seed(i + w);
+    }
+    var m = new Uint8Array(w * h);
+    for (y = 1; y < h - 1; y++) for (x = 1; x < w - 1; x++) { i = y * w + x; m[i] = bg[i] ? 0 : 1; }
+    return m;
+  }
+
+  /* The biggest few separate patches. The paper is not always the biggest light thing. */
+  function patches(m, w, h, least, most) {
+    var label = new Int32Array(w * h), id = 0, found = [];
+    for (var s = 0; s < w * h; s++) {
+      if (!m[s] || label[s]) continue;
+      id++; var px = [s], k = 0; label[s] = id;
+      while (k < px.length) {
+        var i = px[k++], x = i % w, y = (i / w) | 0;
+        if (x > 0 && m[i - 1] && !label[i - 1]) { label[i - 1] = id; px.push(i - 1); }
+        if (x < w - 1 && m[i + 1] && !label[i + 1]) { label[i + 1] = id; px.push(i + 1); }
+        if (y > 0 && m[i - w] && !label[i - w]) { label[i - w] = id; px.push(i - w); }
+        if (y < h - 1 && m[i + w] && !label[i + w]) { label[i + w] = id; px.push(i + w); }
+      }
+      if (px.length >= least) found.push({ id: id, px: px });
+    }
+    found.sort(function (a, b) { return b.px.length - a.px.length; });
+    return found.slice(0, most).map(function (f) {
+      var edge = [];
+      f.px.forEach(function (i) {
+        var x = i % w, y = (i / w) | 0;
+        if (x <= 1 || y <= 1 || x >= w - 2 || y >= h - 2 || label[i - 1] !== f.id || label[i + 1] !== f.id || label[i - w] !== f.id || label[i + w] !== f.id) edge.push([x, y]);
+      });
+      return { size: f.px.length, edge: edge };
+    });
+  }
+
+  /* Push each side out until the whole patch is inside: a curled slip bows past straight sides. */
+  function widen(q, pts, most, extra) {
+    var cx = 0, cy = 0;
+    q.forEach(function (p) { cx += p[0] / 4; cy += p[1] / 4; });
+    var lines = q.map(function (p, i) {
+      var r = q[(i + 1) % 4], dx = r[0] - p[0], dy = r[1] - p[1], len = Math.hypot(dx, dy) || 1;
+      var nx = dy / len, ny = -dx / len;
+      if ((cx - p[0]) * nx + (cy - p[1]) * ny > 0) { nx = -nx; ny = -ny; }
+      var far = 0;
+      for (var k = 0; k < pts.length; k++) { var d = (pts[k][0] - p[0]) * nx + (pts[k][1] - p[1]) * ny; if (d > far) far = d; }
+      return { nx: nx, ny: ny, c: nx * p[0] + ny * p[1] + Math.min(far, most) + extra };
+    });
+    return q.map(function (p, i) {
+      var a = lines[(i + 3) % 4], b = lines[i], det = a.nx * b.ny - a.ny * b.nx;
+      if (Math.abs(det) < 0.05) return p;
+      return [(a.c * b.ny - a.ny * b.c) / det, (a.nx * b.c - a.c * b.nx) / det];
+    });
+  }
+
+  /* For each side, how much of it really runs along a step between paper and background. */
+  function support(q, gray, w, h) {
+    var cx = 0, cy = 0;
+    q.forEach(function (p) { cx += p[0] / 4; cy += p[1] / 4; });
+    function at(x, y) { return gray[Math.max(1, Math.min(h - 2, Math.round(y))) * w + Math.max(1, Math.min(w - 2, Math.round(x)))]; }
+    return q.map(function (p, i) {
+      var r = q[(i + 1) % 4], dx = r[0] - p[0], dy = r[1] - p[1], len = Math.hypot(dx, dy) || 1;
+      var nx = dy / len, ny = -dx / len;
+      if ((cx - p[0]) * nx + (cy - p[1]) * ny > 0) { nx = -nx; ny = -ny; }
+      var hit = 0, n = 40;
+      for (var k = 0; k < n; k++) {
+        var t = (k + 0.5) / n, x = p[0] + dx * t, y = p[1] + dy * t;
+        /* a side along the frame means the paper runs out of the picture there */
+        if (x < 3 || y < 3 || x > w - 4 || y > h - 4) { hit += 0.7; continue; }
+        for (var o = -4; o <= 3; o++) {
+          var inner = at(x + nx * (o - 2), y + ny * (o - 2));
+          if (inner - at(x + nx * (o + 2), y + ny * (o + 2)) > 14 && inner - at(x + nx * (o + 7), y + ny * (o + 7)) > 14) { hit++; break; }
+        }
+      }
+      return hit / n;
+    });
+  }
+
+  /* A side that is not on a real edge is moved outward, never inward, to the next real edge
+     or to the frame, so a doubtful outline keeps more rather than less. */
+  function reach(q, gray, w, h) {
+    var out = q.map(function (p) { return p.slice(); });
+    for (var i = 0; i < 4; i++) {
+      var sides = support(out, gray, w, h);
+      if (sides[i] >= 0.6) continue;
+      var a = out[i], b = out[(i + 1) % 4], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy) || 1;
+      var cx = (out[0][0] + out[1][0] + out[2][0] + out[3][0]) / 4, cy = (out[0][1] + out[1][1] + out[2][1] + out[3][1]) / 4;
+      var nx = dy / len, ny = -dx / len;
+      if ((cx - a[0]) * nx + (cy - a[1]) * ny > 0) { nx = -nx; ny = -ny; }
+      var move = Math.max(w, h), tried = out.map(function (p) { return p.slice(); });
+      for (var d = 3; d < Math.max(w, h); d += 3) {
+        tried[i] = [a[0] + nx * d, a[1] + ny * d]; tried[(i + 1) % 4] = [b[0] + nx * d, b[1] + ny * d];
+        var inFrame = [tried[i], tried[(i + 1) % 4]].some(function (p) { return p[0] > 2 && p[1] > 2 && p[0] < w - 3 && p[1] < h - 3; });
+        if (!inFrame || support(tried, gray, w, h)[i] >= 0.7) { move = d; break; }
+      }
+      out[i] = [a[0] + nx * move, a[1] + ny * move];
+      out[(i + 1) % 4] = [b[0] + nx * move, b[1] + ny * move];
+    }
+    return out;
+  }
+
+  /* Share of the inside that looks like print: small dark marks on a lighter spot. */
+  function print(q, gray, w, h) {
+    var inside = 0, ink = 0;
+    function at(u, v) {
+      var top = [q[0][0] + (q[1][0] - q[0][0]) * u, q[0][1] + (q[1][1] - q[0][1]) * u];
+      var bot = [q[3][0] + (q[2][0] - q[3][0]) * u, q[3][1] + (q[2][1] - q[3][1]) * u];
+      return [Math.round(top[0] + (bot[0] - top[0]) * v), Math.round(top[1] + (bot[1] - top[1]) * v)];
+    }
+    for (var a = 0; a < 60; a++) for (var b = 0; b < 90; b++) {
+      var p = at(0.05 + 0.9 * a / 59, 0.04 + 0.92 * b / 89), x = p[0], y = p[1];
+      if (x < 4 || y < 4 || x >= w - 4 || y >= h - 4) continue;
+      var i = y * w + x, around = Math.max(gray[i - 3], gray[i + 3], gray[i - 3 * w], gray[i + 3 * w]);
+      inside++;
+      if (around - gray[i] > 22 && around > 100) ink++;
+    }
+    return inside ? ink / inside : 0;
+  }
+
+  /* The plain case: paper clearly lighter than what it lies on. Returns corners only when
+     every check passes; anything else goes to the slower search below. */
+  function plain(pm, w, h, least, smallest) {
+    var best = null;
+    [2, 5].forEach(function (cutBy) {
       /* cut thin bridges to other bright things, then close gaps left by print */
       var m = fillHoles(spread(spread(pm.mask, w, h, 4, 1), w, h, 4, 0), w, h);
-      m = spread(spread(m, w, h, tries[t], 0), w, h, tries[t], 1);
+      m = spread(spread(m, w, h, cutBy, 0), w, h, cutBy, 1);
       var big = largest(m, w, h);
-      if (big.size < w * h * least) continue;
+      if (big.size < w * h * least) return;
       /* another sizable light patch may be the rest of a creased or shaded sheet */
       var lit = 0; for (var z = 0; z < w * h; z++) lit += m[z];
       var rest = (lit - big.size) / big.size;
@@ -156,7 +277,7 @@
         if (big.mask[i] && (x === 0 || y === 0 || x === w - 1 || y === h - 1 || !big.mask[i - 1] || !big.mask[i + 1] || !big.mask[i - w] || !big.mask[i + w])) edge.push([x, y]);
       }
       var hl = hull(edge), q = biggestFour(thin(hl, 60));
-      if (!q) continue;
+      if (!q) return;
       q = order(q);
       var qa = area(q), share = qa / (w * h), solid = Math.min(1, big.size / qa), bulge = area(hl) / qa;
       var inside = 0, ni = 0, outside = 0, no = 0;
@@ -164,19 +285,88 @@
       var contrast = ni && no ? inside / ni - outside / no : 0;
       var square = angles(q).every(function (a) { return a > 60 && a < 120; });
       var score = solid - Math.max(0, bulge - 1);
-      if (!best || score > best.score) best = { q: q, share: share, solid: solid, bulge: bulge, contrast: contrast, square: square, score: score, rest: rest };
-    }
-    if (!best) return { quad: WHOLE, sure: false, full: false };
-    if (best.share > 0.93) return { quad: WHOLE, sure: true, full: true };
-    var cx = 0, cy = 0;
-    best.q.forEach(function (p) { cx += p[0] / 4; cy += p[1] / 4; });
-    /* a little past the edge, so the outside of the paper is never shaved */
-    var quad = best.q.map(function (p) {
-      return [Math.max(0, Math.min(1, (p[0] + (p[0] - cx) * 0.012) / (w - 1))), Math.max(0, Math.min(1, (p[1] + (p[1] - cy) * 0.012) / (h - 1)))];
+      if (!best || score > best.score) best = { q: q, hl: hl, share: share, solid: solid, bulge: bulge, contrast: contrast, square: square, score: score, rest: rest };
     });
-    var sure = best.share > smallest && best.solid > 0.9 && best.bulge < 1.08 && best.contrast > 40 && best.square && best.rest < 0.12;
-    /* not sure: start with the whole picture, so nothing is lost by tapping Use this */
-    return { quad: sure ? quad : WHOLE, sure: sure, full: false };
+    var ok = best && best.share > smallest && best.share <= 0.93 && best.solid > 0.9 && best.bulge < 1.08 && best.contrast > 40 && best.square && best.rest < 0.12;
+    /* a curled slip bows past straight sides, so push the sides out to hold all of it */
+    return ok ? widen(best.q, best.hl, Math.max(w, h) * 0.06, 0) : null;
+  }
+
+  /* Corners as fractions of the picture. sure = the outline is worth trusting.
+     full = the paper already fills the picture. */
+  /* opts.receipt: a narrow slip can be a small part of the picture. */
+  function findPaper(img, opts) {
+    var receipt = !!(opts && opts.receipt), least = receipt ? 0.045 : 0.12;
+    var k = Math.min(1, WORK / Math.max(img.width, img.height));
+    var w = Math.max(8, Math.round(img.width * k)), h = Math.max(8, Math.round(img.height * k));
+    var c = document.createElement('canvas'); c.width = w; c.height = h;
+    var g = c.getContext('2d', { willReadFrequently: true });
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(img, 0, 0, w, h);
+    var pm = paperMask(g.getImageData(0, 0, w, h).data, w, h), gray = pm.gray;
+    var n = w * h;
+    function fractions(q, room) {
+      var cx = 0, cy = 0;
+      q.forEach(function (p) { cx += p[0] / 4; cy += p[1] / 4; });
+      /* a little past the edge, so the outside of the paper is never shaved */
+      return q.map(function (p) {
+        return [Math.max(0, Math.min(1, (p[0] + (p[0] - cx) * room) / (w - 1))), Math.max(0, Math.min(1, (p[1] + (p[1] - cy) * room) / (h - 1)))];
+      });
+    }
+    var easy = plain(pm, w, h, receipt ? 0.05 : 0.1, receipt ? 0.08 : 0.2);
+    if (easy) return { quad: fractions(easy, 0.012), sure: true, guess: false, full: false };
+    var sorted = Uint8Array.from(gray).sort();
+
+    /* Several ways of telling paper from background. Each gives outlines; the best one wins. */
+    var masks = [pm.mask];
+    [0.55, 0.68, 0.78, 0.86].forEach(function (f) {
+      var cut = sorted[Math.floor(n * f)], m = new Uint8Array(n);
+      for (var y = 1; y < h - 1; y++) for (var x = 1; x < w - 1; x++) { var i = y * w + x; m[i] = gray[i] > cut ? 1 : 0; }
+      masks.push(m);
+    });
+    [5, 9, 15].forEach(function (s) { masks.push(flood(gray, w, h, s)); });
+
+    var best = null, all = [];
+    masks.forEach(function (raw, which) {
+      /* close the gaps left by print, then cut thin bridges to other things */
+      var closed = fillHoles(spread(spread(raw, w, h, 3, 1), w, h, 3, 0), w, h);
+      [2, 5].forEach(function (cutBy) {
+        if (cutBy === 5 && which > 0 && which % 2 === 0) return;
+        var m = spread(spread(closed, w, h, cutBy, 0), w, h, cutBy, 1);
+        patches(m, w, h, n * least, 3).forEach(function (part) {
+          if (part.size > n * 0.93) return;
+          var hl = hull(part.edge), q = biggestFour(thin(hl, 60));
+          if (!q) return;
+          q = order(q);
+          q = widen(q, hl, Math.max(w, h) * 0.06, 1.5);
+          var qa = area(q), share = qa / n;
+          if (share < least || share > 1.15 || (share > 0.93 && which !== 0)) return;
+          var solid = Math.min(1, part.size / qa), bulge = area(hl) / qa;
+          if (solid < 0.6) return;
+          if (!angles(q).every(function (a) { return a > 55 && a < 125; })) return;
+          var sides = support(q, gray, w, h), ink = print(q, gray, w, h);
+          var low = Math.min.apply(null, sides), mean = (sides[0] + sides[1] + sides[2] + sides[3]) / 4;
+          var inked = ink > 0.03 && ink < 0.6;
+          var score = (mean * 0.6 + low * 0.4) * Math.pow(solid, 1.5) * (inked ? 1 : 0.5) * (0.7 + 0.3 * Math.min(1, share / 0.3));
+          var cand = { q: q, share: share, solid: solid, bulge: bulge, low: low, mean: mean, inked: inked, score: score, which: which };
+          all.push(cand);
+          if (!best || score > best.score) best = cand;
+        });
+      });
+    });
+
+    if (window.hyCropSeen) window.hyCropSeen(all);
+    if (!best || best.score < 0.3) return { quad: WHOLE, sure: false, full: false };
+    /* between outlines that score about the same, take the one that holds more */
+    all.forEach(function (x) { if (x.inked && x.share > best.share && x.share < 0.93 && x.score > best.score * 0.93 && x.low > 0.6) best = x; });
+    if (best.share > 0.93) return { quad: WHOLE, sure: true, full: true };
+    var sure = best.low > 0.6 && best.mean > 0.78 && best.solid > 0.84 && best.inked;
+    if (!sure) best.q = reach(best.q, gray, w, h);
+    /* more room when less certain */
+    var quad = fractions(best.q, sure ? 0.014 : 0.06);
+    /* not sure but plausible: still cut to the best guess, with room to spare, and say so */
+    var guess = !sure && best.score > 0.45 && best.inked;
+    return { quad: sure || guess ? quad : WHOLE, sure: sure, guess: guess, full: false };
   }
 
   /* Pull the four-cornered area out of the picture as a straight rectangle. */
@@ -243,6 +433,7 @@
       box.querySelector('b').textContent = label;
       box.querySelector('p').textContent = found.full ? 'I didn\'t find a background to cut. If there is one, drag the dots to the paper.'
         : found.sure ? 'Check the outline, top to bottom. If any of the paper is outside it, drag that dot.'
+        : found.guess ? 'This is my best guess at the edges. Check the top and bottom, and drag a dot if paper is outside it.'
           : 'I can\'t see the edges for sure, so the whole picture is kept unless you drag the dots in.';
       document.body.appendChild(box);
       var stage = box.querySelector('.hy-crop-stage'), pic = box.querySelector('.hy-crop-pic'), cv = pic.querySelector('canvas');

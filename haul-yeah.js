@@ -530,6 +530,9 @@
   function sentList() { try { return JSON.parse(localStorage.getItem('hySent') || '[]') || []; } catch (e) { return []; } }
   function isSent() { return !!val('pki') && sentList().indexOf(sentMark()) !== -1; }
 
+  /* Every fuel stop on the trip, whoever's card paid. Daniel needs the receipts for IFTA. */
+  function fuelRows() { return window.collectFuelEntries ? window.collectFuelEntries() : []; }
+
   /* What is in, and what is missing. state: ok, miss or none (nothing needed). */
   function checklist() {
     var out = [];
@@ -548,6 +551,9 @@
     var total = owed.reduce(function (s, x) { return s + x.amt; }, 0) + detention();
     if (!owed.length) row('Money owed to you', total ? 'ok' : 'none', total ? money(total) + ' detention' : 'Nothing to claim', 'pocket');
     else row('Money owed to you', bare ? 'miss' : 'ok', money(total) + (bare ? ', ' + bare + ' without a receipt picture' : ', receipts in'), 'pocket');
+    var fuel = fuelRows(), noPic = fuel.filter(function (f) { return !f.rcpt; }).length;
+    row('Fuel receipts for IFTA', !fuel.length ? 'none' : noPic ? 'miss' : 'ok',
+      !fuel.length ? 'No fuel on this trip' : noPic ? noPic + ' without a receipt picture' : fuel.length + (fuel.length === 1 ? ' receipt' : ' receipts') + ' going to Daniel', 'fuel');
     var site = sitePages().length;
     row('Site checklist', site ? 'ok' : 'none', site ? site + ' pages' : 'None for this trip', 'site');
     return out;
@@ -556,7 +562,7 @@
   /* Puts the whole trip in one PDF. Everything on the screen is read right away, so the
      form can be cleared while the pictures are still loading. */
   function buildPack(limit) {
-    var owed = owedItems(), mine = bills().filter(tripBill), site = sitePages();
+    var owed = owedItems(), mine = bills().filter(tripBill), site = sitePages(), fuel = fuelRows();
     var pre = inspFor('pre'), post = inspFor('post');
     var name = 'trip-' + tripKey() + '.pdf';
     var pages = [Promise.resolve(reportPage(owed))];
@@ -564,6 +570,10 @@
     mine.forEach(function (b) { pages.push(rcptGet(b.id)); });
     if (post) pages.push(Promise.resolve(inspPage(post)));
     owed.forEach(function (x) { if (x.rcpt) pages.push(rcptGet(x.rcpt).then(function (d) { return d ? captioned(d, 'RECEIPT ' + money(x.amt)) : ''; })); });
+    fuel.forEach(function (f) {
+      var amt = parseFloat(f.amount) || 0;
+      if (f.rcpt) pages.push(rcptGet(f.rcpt).then(function (d) { return d ? captioned(d, 'FUEL FOR IFTA' + (amt ? ' ' + money(amt) : '')) : ''; }));
+    });
     site.forEach(function (id) { pages.push(rcptGet(id)); });
     return Promise.all(pages).then(function (datas) {
       var lost = datas.filter(function (d) { return !d; }).length;
@@ -583,7 +593,7 @@
   var pack = null, packSig = '', armed = false;
   function signature() {
     return JSON.stringify([val('pki'), val('td'), val('customerSelect'), val('tki'), val('nts'), val('arrivalTime'), val('departureTime'),
-      owedItems(), bills().filter(tripBill).map(function (b) { return b.id; }), sitePages(), inspFor('pre'), inspFor('post')]);
+      owedItems(), fuelRows(), bills().filter(tripBill).map(function (b) { return b.id; }), sitePages(), inspFor('pre'), inspFor('post')]);
   }
   function paintSend() {
     var rows = checklist();
@@ -1467,6 +1477,7 @@
       var to = b.dataset.goto;
       if (to === 'site') location.href = 'site-observation.html';
       else if (to.indexOf('inspection:') === 0) location.href = 'inspection.html?type=' + to.split(':')[1] + '&back=send';
+      else if (to === 'fuel') { window.hyGo('pocket'); var d = document.querySelector('.screen[data-s="pocket"] details'); if (d) d.open = true; }
       else window.hyGo(to);
     });
     /* A different number typed over a trip that was run: ask if it is a new trip. */
