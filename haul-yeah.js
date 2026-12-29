@@ -541,7 +541,14 @@
   /* A new bill with a different number: the trip on screen is finished. */
   window.hyNewTripIf = function (next) {
     var now = val('pki');
-    if (!next || !now || String(next) === now || !tripRun()) return;
+    if (!next || !now || String(next) === now) return;
+    /* A saved trip opened to look at is left as it was; the new bill is a new trip. */
+    if (window.hyEditing()) {
+      window.hyStartFresh();
+      toast('Trip ' + now + ' left as it was. Starting the new one.');
+      return;
+    }
+    if (!tripRun()) return;
     closeTrip();
     window.hyStartFresh();
     toast('Trip ' + now + ' saved. Starting the new one.');
@@ -1202,6 +1209,7 @@
     var ua = navigator.userAgent;
     installOs = /iPhone|iPad/.test(ua) ? 'iPhone' : /Windows/.test(ua) ? 'Windows' : 'Android';
     paintInstall();
+    $('hyVer').textContent = window.ND_APP_VERSION || '';
     paintWhat();
     window.hyTab('arrive');
     preview();

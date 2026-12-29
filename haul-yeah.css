@@ -165,3 +165,12 @@ small.hy-mini{width:auto;height:auto;border:0;font-size:12px;color:var(--hy-mute
 .hy-crop-loupe{position:absolute;top:8px;border:3px solid #FF8200;border-radius:50%;pointer-events:none}
 .hy-crop-loupe[hidden]{display:none}
 .hy-crop-buttons button{margin-top:6px}
+
+/* fuel level: a picked button fills like a traffic light */
+.gas-grid .gas-btn.active[data-level="Empty"],.gas-grid .gas-btn.active[data-level="1/8"],.gas-grid .gas-btn.active[data-level="1/4"]{background:#C6201A;border-color:#8E1510;color:#fff}
+.gas-grid .gas-btn.active[data-level="3/8"],.gas-grid .gas-btn.active[data-level="1/2"],.gas-grid .gas-btn.active[data-level="5/8"]{background:#FFD400;border-color:#9A7B00;color:#1a1a1a}
+.gas-grid .gas-btn.active[data-level="3/4"],.gas-grid .gas-btn.active[data-level="7/8"],.gas-grid .gas-btn.active[data-level="Full"]{background:#1E8A34;border-color:#12581F;color:#fff}
+.gas-grid .gas-btn.active{border-width:3px}
+/* version number beside the name */
+.hy-title b{white-space:nowrap;font-size:clamp(20px,6.4vw,28px)}
+.hy-title b small{font-size:14px;font-weight:700;letter-spacing:0;margin-left:6px}

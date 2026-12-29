@@ -47,7 +47,7 @@
 
   var BOL_FIELDS = [
     { key: 'pickupNumber', label: 'Pickup # (Delivery no.)', formId: 'pki', group: 'pickup', hint: 'Evonik Delivery no. — not Shipment no. (40…)' },
-    { key: 'pickupDate', label: 'Ship date', formId: 'td', group: 'pickup', hint: 'Ship date, not Printed on' },
+    { key: 'pickupDate', label: 'Ship date', formId: 'td', group: 'pickup', hint: 'Just for your information. The trip is dated the day you pick it up.' },
     { key: 'deliveryDate', label: 'Delivery date', formId: null, notesPrefix: 'Delivery date', group: 'pickup' },
     { key: 'product', label: 'Product / Chemical', formId: null, notesPrefix: 'Product', group: 'load' },
     { key: 'hazmat', label: 'Hazmat / UN line', formId: null, notesPrefix: 'Hazmat', group: 'load' },

@@ -183,7 +183,7 @@ body.nd-menu-open{overflow:hidden}
 <div class="splash-overlay" id="splashOverlay"><img src="icon-192.png" alt=""><div>HAUL YEAH</div></div>
 <header class="hy-hdr">
   <img src="icon-192.png" alt="">
-  <div class="hy-title"><b>Haul Yeah</b><span class="driver-badge" id="driverBadge">👤 Loading...</span></div>
+  <div class="hy-title"><b>Haul Yeah<small id="hyVer"></small></b><span class="driver-badge" id="driverBadge">👤 Loading...</span></div>
   <button type="button" class="hy-menu-btn" id="hyMenuBtn" onclick="toggleMenu()">☰ Menu</button>
   <button type="button" class="hy-menu-btn" id="hyHomeBtn" onclick="hyGo('home')" hidden>‹ Home</button>
 </header>
@@ -1867,11 +1867,11 @@ function applyBolToForm() {
   if (!window.NickeyBolScan) return;
   var body = document.getElementById('bolReviewBody');
   var f = NickeyBolScan.readReviewFields(body);
+  var pickupBefore = document.getElementById('pki').value;
   hyNewTripIf(f.pickupNumber);
+  if (!hyEditing() && (!pickupBefore || (f.pickupNumber && pickupBefore !== f.pickupNumber))) setTdy();
   var nts = document.getElementById('nts');
   var patch = NickeyBolScan.formPatchFromBol(f, customers, nts ? nts.value : '');
-  if (patch.pickupDate) document.getElementById('td').value = patch.pickupDate;
-  else if (f.pickupDate) document.getElementById('td').value = f.pickupDate;
   if (patch.pickupNumber) {
     document.getElementById('pki').value = patch.pickupNumber;
     upPk();
