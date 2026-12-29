@@ -16,7 +16,7 @@
     "Is that a smudge on your hard hat? Shine it."
   ];
   /* Cartoon scenes are filled in when the app is built, from acts.txt beside the .webp files. */
-  var SCENES = [];
+  var SCENES = [{ src: 'mm-scene-1.webp?v=5e4fc907', secs: 17.33 }, { src: 'mm-scene-2.webp?v=8d2ade77', secs: 21.25 }, { src: 'mm-scene-3.webp?v=657d1858', secs: 18.17 }, { src: 'mm-scene-4.webp?v=bb78129d', secs: 20.58 }, { src: 'mm-scene-5.webp?v=8714afb5', secs: 20.58 }];
 
   var FRAMES = ['run1', 'run2', 'stand', 'talk', 'done'];
   FRAMES.forEach(function (f) { new Image().src = 'mm-' + f + '.svg'; });
@@ -105,12 +105,17 @@
 
   /* A see-through animation over the page. A new address each time plays it from the start. */
   function show(s, cls, missing) {
-    var mine = box;
+    var mine = box, wait = null;
+    /* a cartoon that is not on the phone yet takes a moment to come down */
+    if (cls === 'mm-scene') later(500, function () { wait = el('p', 'mm-wait'); wait.textContent = 'Magic Man is on his way...'; });
     fetch(s.src).then(function (r) { if (!r.ok) throw new Error('missing'); return r.blob(); }).then(function (b) {
       if (box !== mine) return;
       url = URL.createObjectURL(b);
-      var img = el('img', cls); img.alt = 'Magic Man cartoon'; img.src = url; img.onclick = stop;
-      later(s.secs * 1000, stop);
+      var img = el('img', cls); img.alt = 'Magic Man cartoon'; img.onclick = stop;
+      /* the clock starts once the picture is really on the screen */
+      img.onload = function () { if (box !== mine) return; timers.forEach(clearTimeout); timers = []; if (wait) wait.remove(); later(s.secs * 1000 + 300, stop); };
+      img.onerror = function () { if (box === mine) missing(); };
+      img.src = url;
     }).catch(function () { if (box === mine) missing(); });
   }
 

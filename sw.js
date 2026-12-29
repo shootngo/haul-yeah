@@ -12,7 +12,7 @@
 
 'use strict';
 
-const CACHE_VERSION = 'v1.1.8-1';
+const CACHE_VERSION = 'v1.1.9-1';
 const CACHE_NAME    = 'haulyeah-shell-' + CACHE_VERSION;
 const FONT_CACHE    = 'haulyeah-fonts-' + CACHE_VERSION;
 
@@ -151,6 +151,22 @@ self.addEventListener('fetch', function(event) {
   // Google Fonts files — cache-first, permanent (font binaries are immutable)
   if (url.hostname === 'fonts.gstatic.com') {
     event.respondWith(handleFontFile(req));
+    return;
+  }
+
+  // Cartoon scenes are big, so they are kept apart from the app and survive its updates
+  if (url.pathname.indexOf('/mm-scene-') !== -1) {
+    event.respondWith(caches.open('haulyeah-scenes').then(function(c) {
+      return c.match(req).then(function(hit) {
+        return hit || fetch(req).then(function(res) {
+          if (res.ok) c.keys().then(function(keys) {
+            keys.forEach(function(k) { if (new URL(k.url).pathname === url.pathname) c.delete(k); });
+          }).then(function() { return c.put(req, copy); });
+          var copy = res.clone();
+          return res;
+        });
+      });
+    }));
     return;
   }
 
