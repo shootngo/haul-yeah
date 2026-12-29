@@ -11,6 +11,15 @@
   "theme_color": "#FF8200",
   "lang": "en",
   "launch_handler": { "client_mode": ["navigate-existing", "auto"] },
+  "shortcuts": [
+    {
+      "name": "Paid it myself",
+      "short_name": "Paid myself",
+      "description": "Put in something you paid for",
+      "url": "./index.html#pocket",
+      "icons": [{ "src": "icon-paid.png", "sizes": "192x192", "type": "image/png", "purpose": "any" }]
+    }
+  ],
   "icons": [
     { "src": "icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
     { "src": "icon-512-2.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },

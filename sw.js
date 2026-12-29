@@ -12,7 +12,7 @@
 
 'use strict';
 
-const CACHE_VERSION = 'v1.1.2-3';
+const CACHE_VERSION = 'v1.1.3-1';
 const CACHE_NAME    = 'haulyeah-shell-' + CACHE_VERSION;
 const FONT_CACHE    = 'haulyeah-fonts-' + CACHE_VERSION;
 
@@ -44,6 +44,7 @@ const PRECACHE_URLS = [
   './nickey-bol-scan.js',
   './manifest.json',
   './icon-192.png',
+  './icon-paid.png',
   './icon-512-2.png',
   './icon-maskable-512.png',
   './apple-touch-icon.png',

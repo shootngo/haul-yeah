@@ -103,6 +103,9 @@
     if (lines.length) lines.push('<div class="hy-line"><b>Total</b><b>' + money(total + det) + '</b></div>');
     $('hyOwed').innerHTML = lines.join('') || '<div class="hy-line"><span>Nothing logged yet</span></div>';
 
+    /* The home screen button lands straight on this box, so it says which trip gets the money. */
+    if ($('hyExpTrip')) $('hyExpTrip').textContent = !val('pki') ? 'No trip number yet. What you add waits here until the trip has one.'
+      : 'Goes with trip ' + val('pki') + (isSent() ? ', which was already sent to Daniel. Send it again so he gets what you add.' : '.');
     $('hyCustLine').textContent = (val('customerSelect') || 'No customer picked') + ' · ' + (val('tki') || 'no tanker');
     var p = window.hyPrivate();
     $('hyAccount').textContent = p.account || 'Not on this phone yet. Add it in Menu, Setup link.';
