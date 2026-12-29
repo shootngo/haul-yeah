@@ -210,15 +210,18 @@ body.nd-menu-open{overflow:hidden}
       <div class="fld"><label for="customerSelect">Customer</label><select id="customerSelect" class="customer-select" onchange="loadCustomerData()"><option value="">— Select Customer —</option></select></div>
       <div class="fld"><label for="tki">Tanker / trailer #</label><select id="tki" class="trailer-select" onfocus="this.dataset.prev=this.value" onchange="ndTrailerChosen(this)"><option value="">— Select Trailer —</option></select></div>
       <div class="fld"><label for="td">Pickup date</label><div class="hy-inline"><input type="date" id="td"><button type="button" class="hy-now" onclick="hySetToday()">Today</button></div></div>
+      <div class="fld"><label for="hyLbs">Pounds on board</label><div class="hy-load"><input type="number" id="hyLbs" inputmode="numeric" placeholder="0"><div class="hy-gal"><b id="hyGal">— gal</b><small id="hyGalNote">Pick the trailer</small></div></div></div>
     </div>
     <button type="button" id="siteToggle" class="site-toggle" style="display:none" aria-controls="siteCard" aria-expanded="false" onclick="ndToggleSite()"></button>
     <div id="siteCard" class="site-card" style="display:none" aria-live="polite"></div>
     <button type="button" class="hy-big hy-scan" id="bolScanBtn" onclick="hyGo('scan')">📷 Scan bill</button>
+    <a href="inspection.html?type=pre" class="hy-stage" id="hyStagePre"><i>!</i><span><b>Trailer pre-trip inspection</b><small id="hyStagePreSub">Tap to do it</small></span></a>
     <button type="button" class="hy-stage" id="hyStageCustomer" onclick="hyGo('customer')"><i>1</i><span><b>At customer</b><small id="hyStageCustomerSub">Weight, tank levels, times</small></span></button>
     <button type="button" class="hy-stage" id="hyStageEnd" onclick="hyGo('end')"><i>2</i><span><b>End of trip</b><small id="hyStageEndSub">Post-trip, what you're owed, Daniel's copy</small></span></button>
     <button type="button" class="hy-stage" id="hyStagePocket" onclick="hyGo('pocket')"><i>$</i><span><b>Out of pocket</b><small id="hyStagePocketSub">Gas, reefer fuel, lights</small></span></button>
     <button type="button" class="hy-save" onclick="saveRecord()">💾 Save trip</button>
     <div class="hy-more">
+      <button type="button" class="hy-wide" onclick="hyGo('damage')">📸 Damage photo</button>
       <button type="button" onclick="hyGo('inspect')">🚛 Inspections</button>
       <button type="button" onclick="hyGo('papers')">📄 Paperwork &amp; SDS</button>
       <button type="button" onclick="openRoadsideEmergencies()">🚨 Roadside</button>
@@ -371,7 +374,18 @@ body.nd-menu-open{overflow:hidden}
     <h2>Inspections</h2>
     <a href="inspection.html" class="hy-stage"><i>🚛</i><span><b>Trailer</b><small>Pre-trip and post-trip</small></span></a>
     <a href="intermodal.html" class="hy-stage"><i>📦</i><span><b>Intermodal</b><small>Chassis and container</small></span></a>
+    <button type="button" class="hy-stage" onclick="hyGo('damage')"><i>📸</i><span><b>Damage photo</b><small>Stamped with date, time and trailer</small></span></button>
     <a href="site-observation.html" class="hy-stage"><i>📋</i><span><b>Site observation</b><small>Off-loading checklist and photos</small></span></a>
+  </section>
+
+  <!-- DAMAGE PHOTOS -->
+  <section class="screen" data-s="damage">
+    <h2>Damage photo</h2>
+    <p class="hy-hint">Each picture is stamped with the date, time and trailer number and kept on this phone. Nothing is sent unless you tap Share.</p>
+    <div class="fld"><label for="hyDmgTrailer">Trailer</label><select id="hyDmgTrailer"></select></div>
+    <button type="button" class="hy-big" onclick="hyTakeDamage()">📷 Take damage photo</button>
+    <input type="file" id="hyDmgCam" accept="image/*" capture="environment" hidden>
+    <div id="hyDmgList"></div>
   </section>
 
   <!-- PAPERWORK AND SDS -->

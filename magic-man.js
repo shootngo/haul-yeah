@@ -16,7 +16,7 @@
     "Is that a smudge on your hard hat? Shine it."
   ];
   /* Cartoon scenes are filled in when the app is built, from acts.txt beside the .webp files. */
-  var SCENES = [{ src: 'mm-scene-1.webp?v=5e4fc907', secs: 17.33 }, { src: 'mm-scene-2.webp?v=8d2ade77', secs: 21.25 }, { src: 'mm-scene-3.webp?v=657d1858', secs: 18.17 }, { src: 'mm-scene-4.webp?v=bb78129d', secs: 20.58 }, { src: 'mm-scene-5.webp?v=8714afb5', secs: 20.58 }];
+  var SCENES = [{ src: 'mm-scene-1.webp?v=7b17f41b', secs: 17.33 }, { src: 'mm-scene-2.webp?v=63622ea1', secs: 21.25 }, { src: 'mm-scene-3.webp?v=82642086', secs: 18.17 }, { src: 'mm-scene-4.webp?v=0f61f347', secs: 20.58 }, { src: 'mm-scene-5.webp?v=5591969d', secs: 20.58 }];
 
   var FRAMES = ['run1', 'run2', 'stand', 'talk', 'done'];
   FRAMES.forEach(function (f) { new Image().src = 'mm-' + f + '.svg'; });

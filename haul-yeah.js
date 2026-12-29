@@ -34,6 +34,7 @@
     $('hyHomeBtn').hidden = s === 'home';
     refresh();
     if (s === 'sheets') paintSheets();
+    if (s === 'damage') paintDamage();
     window.scrollTo(0, 0);
   }
   window.hyGo = function (s) {
@@ -102,6 +103,8 @@
     var owed = owedItems();
     var total = owed.reduce(function (s, x) { return s + x.amt; }, 0);
     stage('hyStagePocket', false, 'hyStagePocketSub', owed.length ? owed.length + ' logged, ' + money(total) : 'Gas, reefer fuel, lights', '$');
+    var pre = !!inspFor('pre');
+    stage('hyStagePre', pre, 'hyStagePreSub', pre ? 'Saved' : 'Tap to do it', '!');
     var post = !!inspFor('post');
     stage('hyStagePost', post, 'hyStagePostSub', post ? 'Saved' : 'Tap to do it', '!');
 
@@ -118,10 +121,12 @@
     var p = window.hyPrivate();
     $('hyAccount').textContent = p.account || 'Not on this phone yet. Add it in Menu, Setup link.';
     thumbs();
+    paintLoad();
     paintEms();
     if (current() === 'send') paintSend();
     if (current() === 'signed') paintBills();
     if (current() === 'responder') paintResponder();
+    if (current() === 'damage') paintDamageTrailer();
     if (current() === 'setup' && !$('hySetupForm').firstChild) paintSetup();
   }
   window.hyRefresh = refresh;
@@ -1018,6 +1023,103 @@
   }
   window.hyMakePdf = makePdf;
 
+  /* ── Pounds and gallons on the home screen ───────────────────────────── */
+  /* The same weight as "Tanker weight" at the customer. Super D is 10 lb a gallon, ISO 9.43. */
+  function paintLoad() {
+    var box = $('hyLbs'); if (!box) return;
+    if (document.activeElement !== box) box.value = val('tw');
+    var t = val('tki').trim(), lbs = num(val('tw'));
+    var per = /^SD/i.test(t) ? 10 : /^ISO/i.test(t) ? 9.43 : 0;
+    $('hyGal').textContent = (per && lbs > 0 ? Math.round(lbs / per).toLocaleString('en-US') : '—') + ' gal';
+    $('hyGalNote').textContent = per === 10 ? 'Super D, 10 lb a gallon' : per ? 'ISO tank, 9.43 lb a gallon' : t ? 'SD or ISO trailers only' : 'Pick the trailer';
+  }
+
+  /* ── Damage photos (stamped and kept on this phone) ──────────────────── */
+  function damages() { try { return JSON.parse(localStorage.getItem('hyDamage') || '[]') || []; } catch (e) { return []; } }
+  function saveDamages(l) { localStorage.setItem('hyDamage', JSON.stringify(l)); }
+  function damageWhen(ms) {
+    return new Date(ms).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT';
+  }
+  var dmgTrip = null;   /* the trip's trailer the pick list was last set from */
+  function paintDamageTrailer() {
+    var box = $('hyDmgTrailer'), from = $('tki'); if (!box || !from) return;
+    var keep = box.value, trip = val('tki');
+    if (box.options.length !== from.options.length) box.innerHTML = from.innerHTML;
+    box.value = trip !== dmgTrip || !keep ? trip : keep;
+    dmgTrip = trip;
+  }
+  /* The stamp goes on a band under the picture, so it never covers the damage. */
+  function stamp(data, line) {
+    return new Promise(function (res, rej) {
+      var im = new Image();
+      im.onload = function () {
+        var w = im.width, band = Math.max(40, Math.round(w * 0.085)), c = document.createElement('canvas');
+        c.width = w; c.height = im.height + band;
+        var x = c.getContext('2d');
+        x.drawImage(im, 0, 0);
+        x.fillStyle = '#000'; x.fillRect(0, im.height, w, band);
+        x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.textAlign = 'center';
+        x.font = '700 ' + Math.round(band * 0.5) + 'px Barlow, Arial, sans-serif';
+        x.fillText(line, w / 2, im.height + band / 2, w - 16);
+        res(c.toDataURL('image/jpeg', 0.85));
+      };
+      im.onerror = function () { rej(new Error('bad picture')); };
+      im.src = data;
+    });
+  }
+  window.hyTakeDamage = function () {
+    if (!val('hyDmgTrailer')) { toast('Pick the trailer first.'); return; }
+    $('hyDmgCam').value = ''; $('hyDmgCam').click();
+  };
+  function addDamage(file) {
+    var trailer = val('hyDmgTrailer'), at = file.lastModified || Date.now();
+    var id = 'DMG-' + Date.now() + '-' + Math.floor(Math.random() * 100000);
+    return shrink(file, 1600, 0.85)
+      .then(function (d) { return stamp(d, damageWhen(at) + '  •  Trailer ' + trailer); })
+      .then(function (d) { return rcptPut(id, d); })
+      .then(function () {
+        var l = damages(); l.push({ id: id, trailer: trailer, at: at }); saveDamages(l);
+        paintDamage(); toast('Saved with the date, time and trailer.');
+      }, function () { toast('That picture could not be saved. Take it again.'); });
+  }
+  function damageFile(data, x) {
+    var bin = atob(data.split(',')[1]), b = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
+    var day = new Date(x.at).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+    return new File([b], 'damage-' + x.trailer.replace(/[^A-Za-z0-9]+/g, '') + '-' + day + '.jpg', { type: 'image/jpeg' });
+  }
+  function shareDamage(data, x) {
+    if (!data) return;
+    var file = damageFile(data, x);
+    var line = 'Damage on trailer ' + x.trailer + ', ' + damageWhen(x.at);
+    function keep() { download(file); toast('Saved to your Downloads.'); }
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      navigator.share({ files: [file], title: line, text: line }).catch(function (e) { if (!e || e.name !== 'AbortError') keep(); });
+    } else keep();
+  }
+  function paintDamage() {
+    var box = $('hyDmgList'); if (!box) return;
+    paintDamageTrailer();
+    var list = damages().slice().reverse();
+    if (!list.length) { box.innerHTML = '<p class="hy-hint">No damage photos yet.</p>'; return; }
+    box.replaceChildren.apply(box, list.map(function (x) {
+      var card = document.createElement('div'); card.className = 'hy-dmg';
+      var img = document.createElement('img'); img.alt = 'Damage on trailer ' + x.trailer;
+      rcptGet(x.id).then(function (d) { if (d) img.src = d; });
+      var cap = document.createElement('p'); cap.textContent = x.trailer + ' · ' + damageWhen(x.at);
+      var row = document.createElement('div'); row.className = 'hy-inline';
+      var share = document.createElement('button'); share.type = 'button'; share.className = 'hy-save'; share.textContent = 'Share';
+      share.onclick = function () { shareDamage(img.getAttribute('src'), x); };
+      var drop = document.createElement('button'); drop.type = 'button'; drop.className = 'hy-ghost'; drop.textContent = 'Delete';
+      drop.onclick = function () {
+        if (!confirm('Delete this damage photo?')) return;
+        saveDamages(damages().filter(function (y) { return y.id !== x.id; })); rcptDrop(x.id); paintDamage();
+      };
+      row.append(share, drop); card.append(img, cap, row);
+      return card;
+    }));
+  }
+
   /* ── First responder ─────────────────────────────────────────────────── */
   /* UN numbers and ERG guides checked Dec 29, 2026 against NOAA CAMEO Chemicals. */
   var HAZ = {
@@ -1595,6 +1697,12 @@
     document.body.appendChild(pi);
     ['hyBillCam', 'hyBillPick'].forEach(function (id) {
       on(id, 'change', function () { addBillFiles(this.files); });
+    });
+    on('hyDmgCam', 'change', function () { if (this.files && this.files[0]) addDamage(this.files[0]); });
+    on('hyLbs', 'input', function () {
+      var w = $('tw'); w.value = this.value;
+      w.dispatchEvent(new Event('input', { bubbles: true }));
+      paintLoad();
     });
     paintBills();
     document.addEventListener('input', later);
