@@ -64,6 +64,14 @@
     var h = (new Date(d + 'T' + dt) - new Date(a + 'T' + at)) / 3600000;
     return h > 2 ? (h - 2) * 75 : 0;
   }
+  /* "Detention: 8 hours total, 6 payable" (two hours are free) */
+  function detentionText() {
+    var a = val('arrivalDate'), at = val('arrivalTime'), d = val('departureDate'), dt = val('departureTime');
+    var all = Math.round((new Date(d + 'T' + dt) - new Date(a + 'T' + at)) / 60000);
+    function long(m) { var h = Math.floor(m / 60), r = m % 60; return r ? h + ' hr ' + r + ' min' : h + (h === 1 ? ' hour' : ' hours'); }
+    var pay = all - 120;
+    return 'Detention: ' + long(all) + ' total, ' + (pay % 60 ? long(pay) : String(pay / 60)) + ' payable';
+  }
   function nice(t) {
     if (!t) return '';
     var p = t.split(':').map(Number);
@@ -445,7 +453,7 @@
     var s = sheet('TRIP REPORT', 1000 + owed.length * 56 + Math.ceil(note.length / 50) * 40);
     var y = drawRows(s, 160, tripRows().concat([['Arrived', (val('arrivalDate') + ' ' + nice(val('arrivalTime'))).trim()], ['Left', (val('departureDate') + ' ' + nice(val('departureTime'))).trim()]]));
     var det = detention();
-    var lines = det > 0 ? [{ desc: 'Detention', amt: det }].concat(owed) : owed;
+    var lines = det > 0 ? [{ desc: detentionText(), amt: det }].concat(owed) : owed;
     var total = lines.reduce(function (a, e) { return a + e.amt; }, 0);
     y += 30; s.font(36, 800); s.text('OWED TO DRIVER', 40, y); y += 52;
     s.font(30, 500);
@@ -480,7 +488,7 @@
     return { unmarked: no, concerns: bad };
   }
   function inspPage(x) {
-    var s = sheet((x.type === 'post' ? 'POST-TRIP' : 'PRE-TRIP') + ' TRAILER INSPECTION', 1420);
+    var s = sheet((x.type === 'post' ? 'POST-TRIP' : 'PRE-TRIP') + ' TRAILER INSPECTION', 1660);
     var y = drawRows(s, 160, tripRows(x).slice(1).concat([['Inspected', x.date]]));
     y += 20;
     ITEMS.forEach(function (n, i) {
@@ -492,8 +500,16 @@
       s.font(28, 700); s.x.textAlign = 'center'; s.text(m, 840, y + 29, m === 'NOT MARKED' ? '#24201C' : '#fff'); s.x.textAlign = 'left';
       s.rect(40, y + 55, s.W - 80, 1, '#F2C796'); y += 58;
     });
-    y += 36; s.font(32, 700); s.text('Reefer gas: ' + (x.gasLevel || 'not set'), 40, y);
-    y += 52; s.text('Remarks:', 40, y); y += 40; s.font(30, 500); s.wrap(x.remarks || 'None', 40, y);
+    y += 36; s.font(32, 700); s.text('Reefer gas' + (x.gasLevel ? '' : ': not marked'), 40, y);
+    y += 34;
+    ['Empty', '1/8', '1/4', '3/8', '1/2', '5/8', '3/4', '7/8', 'Full'].forEach(function (level, i) {
+      var left = 40 + (i % 3) * 312, top = y + Math.floor(i / 3) * 76, on = x.gasLevel === level;
+      var tone = i < 3 ? ['#C6201A', '#8E1510', '#fff'] : i < 6 ? ['#FFD400', '#9A7B00', '#1a1a1a'] : ['#1E8A34', '#12581F', '#fff'];
+      s.rect(left, top, 296, 64, on ? tone[1] : '#F2C796');
+      s.rect(left + (on ? 6 : 2), top + (on ? 6 : 2), 296 - (on ? 12 : 4), 64 - (on ? 12 : 4), on ? tone[0] : '#fff');
+      s.font(32, on ? 800 : 600); s.x.textAlign = 'center'; s.text(level, left + 148, top + 33, on ? tone[2] : '#24201C'); s.x.textAlign = 'left';
+    });
+    y += 3 * 76 + 30; s.text('Remarks:', 40, y); y += 40; s.font(30, 500); s.wrap(x.remarks || 'None', 40, y);
     return s.canvas.toDataURL('image/jpeg', 0.9);
   }
   function captioned(data, caption) {
@@ -559,32 +575,45 @@
     return out;
   }
 
-  /* Puts the whole trip in one PDF. Everything on the screen is read right away, so the
-     form can be cleared while the pictures are still loading. */
+  /* Puts the trip into two PDFs for the one email: the report and inspections, and the pictures
+     Daniel files away (bill of lading and receipts). Everything on the screen is read right away,
+     so the form can be cleared while the pictures are still loading. */
   function buildPack(limit) {
     var owed = owedItems(), mine = bills().filter(tripBill), site = sitePages(), fuel = fuelRows();
     var pre = inspFor('pre'), post = inspFor('post');
-    var name = 'trip-' + tripKey() + '.pdf';
-    var pages = [Promise.resolve(reportPage(owed))];
-    if (pre) pages.push(Promise.resolve(inspPage(pre)));
-    mine.forEach(function (b) { pages.push(rcptGet(b.id)); });
-    if (post) pages.push(Promise.resolve(inspPage(post)));
-    owed.forEach(function (x) { if (x.rcpt) pages.push(rcptGet(x.rcpt).then(function (d) { return d ? captioned(d, 'RECEIPT ' + money(x.amt)) : ''; })); });
+    var pages = [];
+    function add(shot, what) { pages.push(Promise.resolve(what).then(function (d) { return { shot: shot, data: d }; })); }
+    add(false, reportPage(owed));
+    if (pre) add(false, inspPage(pre));
+    if (post) add(false, inspPage(post));
+    site.forEach(function (id) { add(false, rcptGet(id)); });
+    mine.forEach(function (b) { add(true, rcptGet(b.id)); });
+    owed.forEach(function (x) { if (x.rcpt) add(true, rcptGet(x.rcpt).then(function (d) { return d ? captioned(d, 'RECEIPT ' + money(x.amt)) : ''; })); });
     fuel.forEach(function (f) {
       var amt = parseFloat(f.amount) || 0;
-      if (f.rcpt) pages.push(rcptGet(f.rcpt).then(function (d) { return d ? captioned(d, 'FUEL FOR IFTA' + (amt ? ' ' + money(amt) : '')) : ''; }));
+      if (f.rcpt) add(true, rcptGet(f.rcpt).then(function (d) { return d ? captioned(d, 'FUEL FOR IFTA' + (amt ? ' ' + money(amt) : '')) : ''; }));
     });
-    site.forEach(function (id) { pages.push(rcptGet(id)); });
-    return Promise.all(pages).then(function (datas) {
-      var lost = datas.filter(function (d) { return !d; }).length;
-      datas = datas.filter(Boolean);
-      function fit(list, edge) {
-        var pdf = makePdf(list);
-        if (pdf.size <= limit || edge < 700) return pdf;
-        return Promise.all(datas.map(function (d) { return smaller(d, edge); })).then(function (l) { return fit(l, edge - 300); });
+    return Promise.all(pages).then(function (got) {
+      var lost = got.filter(function (g) { return !g.data; }).length;
+      got = got.filter(function (g) { return g.data; });
+      var stem = String(tripKey() || 'trip');
+      function make(list) {
+        return [[false, stem + '-trip-report.pdf'], [true, stem + '-bill-and-receipts.pdf']].map(function (kind) {
+          var these = list.filter(function (g) { return g.shot === kind[0]; }).map(function (g) { return g.data; });
+          return these.length ? { file: new File([makePdf(these)], kind[1], { type: 'application/pdf' }), pages: these.length } : null;
+        }).filter(Boolean);
       }
-      return Promise.resolve(fit(datas, 1600)).then(function (pdf) {
-        return { file: new File([pdf], name, { type: 'application/pdf' }), pages: datas.length, lost: lost, bills: mine.map(function (b) { return b.id; }) };
+      function total(made) { return made.reduce(function (a, m) { return a + m.file.size; }, 0); }
+      function fit(list, edge) {
+        var made = make(list);
+        if (total(made) <= limit || edge < 700) return { made: made, list: list };
+        return Promise.all(got.map(function (g) { return smaller(g.data, edge).then(function (d) { return { shot: g.shot, data: d }; }); }))
+          .then(function (l) { return fit(l, edge - 300); });
+      }
+      return Promise.resolve(fit(got, 1600)).then(function (r) {
+        return { files: r.made.map(function (m) { return m.file; }), counts: r.made.map(function (m) { return m.pages; }),
+          datas: r.list.map(function (g) { return g.data; }), pages: r.list.length, size: total(r.made), lost: lost,
+          bills: mine.map(function (b) { return b.id; }) };
       });
     });
   }
@@ -616,7 +645,7 @@
     b.disabled = !pack;
     b.dataset.miss = miss;
     b.textContent = !pack ? 'Getting it ready…' : armed ? 'Tap again to send without them' : miss ? 'Send anyway (' + miss + ' missing)' : '✓ Send to Daniel';
-    $('hySendInfo').textContent = (pack ? 'One email, one PDF: ' + pack.pages + (pack.pages === 1 ? ' page, ' : ' pages, ') + (pack.file.size / 1e6).toFixed(1) + ' MB. ' + (pack.lost ? pack.lost + ' pictures are not on this phone. ' : '') : '') +
+    $('hySendInfo').textContent = (pack ? 'One email, ' + (pack.files.length > 1 ? 'two PDFs: report ' + pack.counts[0] + ' p, bill and receipts ' + pack.counts[1] + ' p, ' : 'one PDF, ' + pack.pages + ' p, ') + (pack.size / 1e6).toFixed(1) + ' MB. ' + (pack.lost ? pack.lost + ' pictures are not on this phone. ' : '') : '') +
       (to ? "Your phone's share list opens. Pick your mail app, then paste in To: the address is already copied." : 'There is no address for Daniel on this phone yet (Menu, Setup link).');
     $('hySentLine').textContent = isSent() ? 'This trip was already handed to your mail app. You can send it again.' : '';
   }
@@ -625,10 +654,13 @@
     var miss = +$('hySendBtn').dataset.miss;
     if (miss && !armed) { armed = true; paintButton(miss); return; }
     armed = false;
-    var mail = window.sendEmail(true);
+    window.sendEmail(true);
+    var lines = detention() + owedItems().reduce(function (a, x) { return a + x.amt; }, 0);
+    var body = ['Pickup ' + (val('pki') || '(none)'), val('tki'), val('customerSelect')].filter(Boolean).join(', ') + '.\n' +
+      (lines ? 'Total owed: ' + money(lines) + '. ' : '') + (pack.files.length > 1 ? 'Two PDFs attached: trip report, and bill and receipts.' : 'PDF attached.');
     var subject = 'Dispatch Report - pickup ' + (val('pki') || '(none)') + ' - ' + (val('tki') || 'Trailer') + ' - ' + val('td') + ' (BOL scan)';
     var sending = pack;
-    sharePictures([sending.file], subject, mail.body).then(function (went) {
+    sharePictures(sending.files, subject, body).then(function (went) {
       if (went === false) return;
       if (val('pki')) {
         var l = sentList(); l.push(sentMark()); localStorage.setItem('hySent', JSON.stringify(l.slice(-300)));
@@ -684,15 +716,18 @@
     if (!dropBoxOn()) return;
     var pickup = val('pki'), date = val('td');
     var id = 'Q-' + (pickup || date);
+    var file;
     buildPack(9e6).then(function (p) {
+      /* the drop box keeps one file per trip */
+      file = new File([makePdf(p.datas)], 'trip-' + (pickup || date) + '.pdf', { type: 'application/pdf' });
       return new Promise(function (res, rej) {
         var f = new FileReader();
         f.onload = function () { res(f.result.split(',')[1]); };
         f.onerror = rej;
-        f.readAsDataURL(p.file);
+        f.readAsDataURL(file);
       }).then(function (b64) { return rcptPut(id, b64); }).then(function () {
         var l = queue().filter(function (x) { return x.id !== id; });
-        l.push({ id: id, pickup: pickup, date: date, name: p.file.name });
+        l.push({ id: id, pickup: pickup, date: date, name: file.name });
         saveQueue(l);
         flush();
       });
