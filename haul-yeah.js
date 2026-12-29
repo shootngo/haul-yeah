@@ -241,9 +241,17 @@
   function cardButtons(picked) {
     return '<span>Paid with</span>' + CARDS.map(function (c) { return '<button type="button" data-card="' + c + '" aria-pressed="' + (c === picked) + '">' + c + '</button>'; }).join('');
   }
+  /* Daniel files fuel by state for IFTA: the 48 states and the Canadian provinces that are in it. */
+  var STATES = ('AL AR AZ CA CO CT DE FL GA IA ID IL IN KS KY LA MA MD ME MI MN MO MS MT NC ND NE NH NJ NM NV NY OH OK OR PA RI SC SD TN TX UT VA VT WA WI WV WY ' +
+    'AB BC MB NB NL NS ON PE QC SK').split(' ');
+  function stateCode(v) { v = String(v || '').trim().toUpperCase(); return STATES.indexOf(v) === -1 ? '' : v; }
+  function setState(entry, v) {
+    if (v) entry.dataset.state = v; else delete entry.dataset.state;
+    var sel = entry.querySelector('.hy-state'); if (sel) sel.value = v;
+  }
   window.hyFuelExtra = function (entry) {
     var x = {};
-    ['rcpt', 'paid', 'kind'].forEach(function (k) { if (entry.dataset[k]) x[k] = entry.dataset[k]; });
+    ['rcpt', 'paid', 'kind', 'state'].forEach(function (k) { if (entry.dataset[k]) x[k] = entry.dataset[k]; });
     return x;
   };
   window.hyFuelDecorate = function (entry, f) {
@@ -253,6 +261,12 @@
       entry.dataset.kind = f.kind;
       var k = document.createElement('p'); k.className = 'hy-hint'; k.textContent = f.kind; entry.appendChild(k);
     }
+    var st = document.createElement('div'); st.className = 'fld';
+    st.innerHTML = '<label>State you fueled in</label><select class="hy-state" aria-label="State you fueled in"><option value="">Pick the state</option>' +
+      STATES.map(function (c) { return '<option>' + c + '</option>'; }).join('') + '</select>';
+    entry.appendChild(st);
+    st.querySelector('select').onchange = function () { setState(entry, this.value); window.saveFormState(); };
+    setState(entry, f ? stateCode(f.state) : '');
     var row = document.createElement('div'); row.className = 'hy-paid'; row.innerHTML = cardButtons(picked);
     row.onclick = function (e) {
       var b = e.target.closest('button'); if (!b) return;
@@ -286,7 +300,7 @@
   function readDiesel(data) {
     var key = localStorage.getItem('geminiApiKey');
     if (!key) return Promise.reject(new Error('no key'));
-    var prompt = 'This is a fuel receipt photo. Extract: station name (brand/chain name like Pilot, Love\'s, Shell, etc.), total dollar amount paid, and gallons pumped. Return ONLY valid JSON: {"station":"...","amount":0.00,"gallons":0.00}. Use 0 for any field you cannot read clearly.';
+    var prompt = 'This is a fuel receipt photo. Extract: station name (brand/chain name like Pilot, Love\'s, Shell, etc.), total dollar amount paid, gallons pumped, and the two-letter state or province code from the station address printed on the receipt. Return ONLY valid JSON: {"station":"...","amount":0.00,"gallons":0.00,"state":""}. Use 0 for any number you cannot read clearly, and "" for the state if the address is not clearly printed. Never guess the state from the station name.';
     return fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' + key, {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: 'image/jpeg', data: data.split(',')[1] } }] }], generationConfig: { responseMimeType: 'application/json' } })
@@ -311,9 +325,10 @@
         return readDiesel(pic).then(function (p) {
           var set = function (sel, v) { var i = entry.querySelector(sel); if (v && !i.value) i.value = v; };
           set('.fuel-station-input', p.station); set('.fuel-amount-input', p.amount); set('.fuel-gallons-input', p.gallons);
+          if (!entry.dataset.state) setState(entry, stateCode(p.state));
           window.updateFuelGrandTotal(); saveTripQuietly();
-          say('Picture kept and read. Check the numbers.');
-        }, function () { say('Picture kept. Type in the station and amount.'); });
+          say(entry.dataset.state ? 'Picture kept and read. Check the numbers and the state (' + entry.dataset.state + ').' : 'Picture kept and read. Check the numbers and pick the state.');
+        }, function () { say('Picture kept. Type in the station and amount, and pick the state.'); });
       }, function () { say('The picture could not be saved. Storage may be full.'); });
     }, function () { say('That picture would not open. Try again.'); });
   };
@@ -568,8 +583,12 @@
     if (!owed.length) row('Money owed to you', total ? 'ok' : 'none', total ? money(total) + ' detention' : 'Nothing to claim', 'pocket');
     else row('Money owed to you', bare ? 'miss' : 'ok', money(total) + (bare ? ', ' + bare + ' without a receipt picture' : ', receipts in'), 'pocket');
     var fuel = fuelRows(), noPic = fuel.filter(function (f) { return !f.rcpt; }).length;
-    row('Fuel receipts for IFTA', !fuel.length ? 'none' : noPic ? 'miss' : 'ok',
-      !fuel.length ? 'No fuel on this trip' : noPic ? noPic + ' without a receipt picture' : fuel.length + (fuel.length === 1 ? ' receipt' : ' receipts') + ' going to Daniel', 'fuel');
+    /* reefer fuel and gas bought on your own screen are not truck fuel, so they need no state */
+    var noState = fuel.filter(function (f) { return f.rcpt && !f.state && !f.kind; }).length;
+    var states = fuel.map(function (f) { return f.state; }).filter(function (v, i, a) { return v && a.indexOf(v) === i; });
+    row('Fuel receipts for IFTA', !fuel.length ? 'none' : noPic || noState ? 'miss' : 'ok',
+      !fuel.length ? 'No fuel on this trip' : noPic ? noPic + ' without a receipt picture' : noState ? 'Pick the state on ' + noState + (noState === 1 ? ' receipt' : ' receipts') :
+        fuel.length + (fuel.length === 1 ? ' receipt' : ' receipts') + (states.length ? ' (' + states.join(', ') + ')' : '') + ' going to Daniel', 'fuel');
     var site = sitePages().length;
     row('Site checklist', site ? 'ok' : 'none', site ? site + ' pages' : 'None for this trip', 'site');
     return out;
@@ -591,7 +610,7 @@
     owed.forEach(function (x) { if (x.rcpt) add(true, rcptGet(x.rcpt).then(function (d) { return d ? captioned(d, 'RECEIPT ' + money(x.amt)) : ''; })); });
     fuel.forEach(function (f) {
       var amt = parseFloat(f.amount) || 0;
-      if (f.rcpt) add(true, rcptGet(f.rcpt).then(function (d) { return d ? captioned(d, 'FUEL FOR IFTA' + (amt ? ' ' + money(amt) : '')) : ''; }));
+      if (f.rcpt) add(true, rcptGet(f.rcpt).then(function (d) { return d ? captioned(d, 'FUEL FOR IFTA' + (f.state ? ' - ' + f.state : '') + (amt ? ' ' + money(amt) : '')) : ''; }));
     });
     return Promise.all(pages).then(function (got) {
       var lost = got.filter(function (g) { return !g.data; }).length;
@@ -647,6 +666,8 @@
     b.textContent = !pack ? 'Getting it ready…' : armed ? 'Tap again to send without them' : miss ? 'Send anyway (' + miss + ' missing)' : '✓ Send to Daniel';
     $('hySendInfo').textContent = (pack ? 'One email, ' + (pack.files.length > 1 ? 'two PDFs: report ' + pack.counts[0] + ' p, bill and receipts ' + pack.counts[1] + ' p, ' : 'one PDF, ' + pack.pages + ' p, ') + (pack.size / 1e6).toFixed(1) + ' MB. ' + (pack.lost ? pack.lost + ' pictures are not on this phone. ' : '') : '') +
       (to ? "Your phone's share list opens. Pick your mail app, then paste in To: the address is already copied." : 'There is no address for Daniel on this phone yet (Menu, Setup link).');
+    /* this reminder is only for the phone of the driver who sends from a second Gmail */
+    $('hyFromNote').hidden = !/^frank\b/i.test((localStorage.getItem('currentDriver') || '').trim());
     $('hySentLine').textContent = isSent() ? 'This trip was already handed to your mail app. You can send it again.' : '';
   }
   window.hySendDaniel = function () {
@@ -657,7 +678,8 @@
     window.sendEmail(true);
     /* a short note, signed with the first name of whoever's phone this is */
     var first = (localStorage.getItem('currentDriver') || '').trim().split(/\s+/)[0];
-    var body = 'Trip paperwork attached for pickup ' + (val('pki') || '(none)') + '.\n\nThanks' +
+    var customer = val('customerSelect');
+    var body = 'Trip paperwork attached for ' + (customer ? customer + ', ' : '') + 'pickup ' + (val('pki') || '(none)') + '.\n\nThanks' +
       (first && first !== 'Unknown' ? ',\n' + first : '');
     var subject = 'Dispatch Report - pickup ' + (val('pki') || '(none)') + ' - ' + (val('tki') || 'Trailer') + ' - ' + val('td') + ' (BOL scan)';
     var sending = pack;

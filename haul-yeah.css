@@ -23,6 +23,8 @@ html body{background:#fff !important;color:var(--hy-ink);font-family:'Barlow',sy
 .screen h2{font:800 28px 'Barlow Condensed',sans-serif;text-transform:uppercase}
 .screen h3,.emerg-modal h3{font:700 19px 'Barlow Condensed',sans-serif;text-transform:uppercase;color:var(--hy-deep);margin-top:6px}
 .hy-hint{font-size:14px;color:var(--hy-mute)}
+.hy-from{border:3px solid var(--hy-orange);border-radius:12px;background:var(--hy-tint);font-size:19px;padding:10px 12px;text-align:center;margin:8px 0}
+.hy-from[hidden]{display:none}
 .hy-card{border:2px solid var(--hy-line);border-radius:14px;padding:8px 12px;background:#fff}
 .screen .fld{margin-bottom:6px}
 .screen .fld label,.screen label{font-size:13px;font-weight:600;color:var(--hy-mute);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:3px}

@@ -12,7 +12,7 @@
 
 'use strict';
 
-const CACHE_VERSION = 'v1.1.6-1';
+const CACHE_VERSION = 'v1.1.7-1';
 const CACHE_NAME    = 'haulyeah-shell-' + CACHE_VERSION;
 const FONT_CACHE    = 'haulyeah-fonts-' + CACHE_VERSION;
 
