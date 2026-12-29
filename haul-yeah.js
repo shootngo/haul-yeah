@@ -655,9 +655,10 @@
     if (miss && !armed) { armed = true; paintButton(miss); return; }
     armed = false;
     window.sendEmail(true);
-    var lines = detention() + owedItems().reduce(function (a, x) { return a + x.amt; }, 0);
-    var body = ['Pickup ' + (val('pki') || '(none)'), val('tki'), val('customerSelect')].filter(Boolean).join(', ') + '.\n' +
-      (lines ? 'Total owed: ' + money(lines) + '. ' : '') + (pack.files.length > 1 ? 'Two PDFs attached: trip report, and bill and receipts.' : 'PDF attached.');
+    /* a short note, signed with the first name of whoever's phone this is */
+    var first = (localStorage.getItem('currentDriver') || '').trim().split(/\s+/)[0];
+    var body = 'Trip paperwork attached for pickup ' + (val('pki') || '(none)') + '.\n\nThanks' +
+      (first && first !== 'Unknown' ? ',\n' + first : '');
     var subject = 'Dispatch Report - pickup ' + (val('pki') || '(none)') + ' - ' + (val('tki') || 'Trailer') + ' - ' + val('td') + ' (BOL scan)';
     var sending = pack;
     sharePictures(sending.files, subject, body).then(function (went) {
