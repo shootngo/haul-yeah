@@ -594,50 +594,55 @@
     row('Fuel receipts for IFTA', !fuel.length ? 'none' : noPic || noState ? 'miss' : 'ok',
       !fuel.length ? 'No fuel on this trip' : noPic ? noPic + ' without a receipt picture' : noState ? 'Pick the state on ' + noState + (noState === 1 ? ' receipt' : ' receipts') :
         fuel.length + (fuel.length === 1 ? ' receipt' : ' receipts') + (states.length ? ' (' + states.join(', ') + ')' : '') + ' going to Daniel', 'fuel');
+    var hurt = mailDamage();
+    row('Damage photos', hurt.length ? 'ok' : 'none', hurt.length ? hurt.length + (hurt.length === 1 ? ' picture' : ' pictures') + ' going to Daniel (' + trailersOf(hurt) + ')' : 'None to send', 'damage');
     var site = sitePages().length;
     row('Site checklist', site ? 'ok' : 'none', site ? site + ' pages' : 'None for this trip', 'site');
     return out;
   }
 
-  /* Puts the trip into two PDFs for the one email: the report and inspections, and the pictures
-     Daniel files away (bill of lading and receipts). Everything on the screen is read right away,
+  /* Puts the trip into PDFs for the one email: the report and inspections, the pictures Daniel
+     files away (bill of lading and receipts), and any damage photos. Everything on the screen is read right away,
      so the form can be cleared while the pictures are still loading. */
   function buildPack(limit) {
-    var owed = owedItems(), mine = bills().filter(tripBill), site = sitePages(), fuel = fuelRows();
+    var owed = owedItems(), mine = bills().filter(tripBill), site = sitePages(), fuel = fuelRows(), hurt = mailDamage();
     var pre = inspFor('pre'), post = inspFor('post');
     var pages = [];
-    function add(shot, what) { pages.push(Promise.resolve(what).then(function (d) { return { shot: shot, data: d }; })); }
-    add(false, reportPage(owed));
-    if (pre) add(false, inspPage(pre));
-    if (post) add(false, inspPage(post));
-    site.forEach(function (id) { add(false, rcptGet(id)); });
-    mine.forEach(function (b) { add(true, rcptGet(b.id)); });
-    owed.forEach(function (x) { if (x.rcpt) add(true, rcptGet(x.rcpt).then(function (d) { return d ? captioned(d, 'RECEIPT ' + money(x.amt)) : ''; })); });
+    /* kind: 0 report, 1 bill and receipts, 2 damage */
+    function add(kind, what) { pages.push(Promise.resolve(what).then(function (d) { return { kind: kind, data: d }; })); }
+    add(0, reportPage(owed));
+    if (pre) add(0, inspPage(pre));
+    if (post) add(0, inspPage(post));
+    site.forEach(function (id) { add(0, rcptGet(id)); });
+    mine.forEach(function (b) { add(1, rcptGet(b.id)); });
+    owed.forEach(function (x) { if (x.rcpt) add(1, rcptGet(x.rcpt).then(function (d) { return d ? captioned(d, 'RECEIPT ' + money(x.amt)) : ''; })); });
     fuel.forEach(function (f) {
       var amt = parseFloat(f.amount) || 0;
-      if (f.rcpt) add(true, rcptGet(f.rcpt).then(function (d) { return d ? captioned(d, 'FUEL FOR IFTA' + (f.state ? ' - ' + f.state : '') + (amt ? ' ' + money(amt) : '')) : ''; }));
+      if (f.rcpt) add(1, rcptGet(f.rcpt).then(function (d) { return d ? captioned(d, 'FUEL FOR IFTA' + (f.state ? ' - ' + f.state : '') + (amt ? ' ' + money(amt) : '')) : ''; }));
     });
+    hurt.forEach(function (x) { add(2, rcptGet(x.id)); });
     return Promise.all(pages).then(function (got) {
       var lost = got.filter(function (g) { return !g.data; }).length;
       got = got.filter(function (g) { return g.data; });
       var stem = String(tripKey() || 'trip');
       function make(list) {
-        return [[false, stem + '-trip-report.pdf'], [true, stem + '-bill-and-receipts.pdf']].map(function (kind) {
-          var these = list.filter(function (g) { return g.shot === kind[0]; }).map(function (g) { return g.data; });
-          return these.length ? { file: new File([makePdf(these)], kind[1], { type: 'application/pdf' }), pages: these.length } : null;
+        return [['report', '-trip-report.pdf'], ['bill and receipts', '-bill-and-receipts.pdf'], ['damage', '-damage-photos.pdf']].map(function (kind, n) {
+          var these = list.filter(function (g) { return g.kind === n; }).map(function (g) { return g.data; });
+          return these.length ? { file: new File([makePdf(these)], stem + kind[1], { type: 'application/pdf' }), pages: these.length, what: kind[0] } : null;
         }).filter(Boolean);
       }
       function total(made) { return made.reduce(function (a, m) { return a + m.file.size; }, 0); }
       function fit(list, edge) {
         var made = make(list);
         if (total(made) <= limit || edge < 700) return { made: made, list: list };
-        return Promise.all(got.map(function (g) { return smaller(g.data, edge).then(function (d) { return { shot: g.shot, data: d }; }); }))
+        return Promise.all(got.map(function (g) { return smaller(g.data, edge).then(function (d) { return { kind: g.kind, data: d }; }); }))
           .then(function (l) { return fit(l, edge - 300); });
       }
       return Promise.resolve(fit(got, 1600)).then(function (r) {
-        return { files: r.made.map(function (m) { return m.file; }), counts: r.made.map(function (m) { return m.pages; }),
+        return { files: r.made.map(function (m) { return m.file; }), counts: r.made.map(function (m) { return m.pages; }), whats: r.made.map(function (m) { return m.what; }),
           datas: r.list.map(function (g) { return g.data; }), pages: r.list.length, size: total(r.made), lost: lost,
-          bills: mine.map(function (b) { return b.id; }) };
+          bills: mine.map(function (b) { return b.id; }),
+          damage: hurt.map(function (x) { return x.id; }), hurtTrailers: hurt.length ? trailersOf(hurt) : '' };
       });
     });
   }
@@ -646,7 +651,7 @@
   var pack = null, packSig = '', armed = false;
   function signature() {
     return JSON.stringify([val('pki'), val('td'), val('customerSelect'), val('tki'), val('nts'), val('arrivalTime'), val('departureTime'),
-      owedItems(), fuelRows(), bills().filter(tripBill).map(function (b) { return b.id; }), sitePages(), inspFor('pre'), inspFor('post')]);
+      owedItems(), fuelRows(), bills().filter(tripBill).map(function (b) { return b.id; }), mailDamage().map(function (x) { return x.id; }), sitePages(), inspFor('pre'), inspFor('post')]);
   }
   function paintSend() {
     var rows = checklist();
@@ -669,7 +674,7 @@
     b.disabled = !pack;
     b.dataset.miss = miss;
     b.textContent = !pack ? 'Getting it ready…' : armed ? 'Tap again to send without them' : miss ? 'Send anyway (' + miss + ' missing)' : '✓ Send to Daniel';
-    $('hySendInfo').textContent = (pack ? 'One email, ' + (pack.files.length > 1 ? 'two PDFs: report ' + pack.counts[0] + ' p, bill and receipts ' + pack.counts[1] + ' p, ' : 'one PDF, ' + pack.pages + ' p, ') + (pack.size / 1e6).toFixed(1) + ' MB. ' + (pack.lost ? pack.lost + ' pictures are not on this phone. ' : '') : '') +
+    $('hySendInfo').textContent = (pack ? 'One email, ' + (pack.files.length > 1 ? (pack.files.length === 2 ? 'two' : 'three') + ' PDFs: ' + pack.whats.map(function (w, n) { return w + ' ' + pack.counts[n] + ' p'; }).join(', ') + ', ' : 'one PDF, ' + pack.pages + ' p, ') + (pack.size / 1e6).toFixed(1) + ' MB. ' + (pack.lost ? pack.lost + ' pictures are not on this phone. ' : '') : '') +
       (to ? "Your phone's share list opens. Pick your mail app, then paste in To: the address is already copied." : 'There is no address for Daniel on this phone yet (Menu, Setup link).');
     /* this reminder is only for the phone of the driver who sends from a second Gmail */
     $('hyFromNote').hidden = !/^frank\b/i.test((localStorage.getItem('currentDriver') || '').trim());
@@ -688,6 +693,7 @@
       (first && first !== 'Unknown' ? ',\n' + first : '');
     var subject = 'Dispatch Report - pickup ' + (val('pki') || '(none)') + ' - ' + (val('tki') || 'Trailer') + ' - ' + val('td') + ' (BOL scan)';
     var sending = pack;
+    if (sending.damage.length) body = body.replace('.\n\nThanks', '.\nDamage photos attached, trailer ' + sending.hurtTrailers + '.\n\nThanks');
     sharePictures(sending.files, subject, body).then(function (went) {
       if (went === false) return;
       if (val('pki')) {
@@ -698,6 +704,9 @@
       saveBills(bills().map(function (x) { if (ids[x.id]) { x.sent = today; x.pickup = x.pickup || val('pki'); } return x; }));
       saveTripQuietly();
       queuePacket();
+      /* after the drop box copy is read, so it keeps them too */
+      var hurt = {}; sending.damage.forEach(function (i) { hurt[i] = 1; });
+      saveDamages(damages().map(function (x) { if (hurt[x.id]) { x.sent = today; x.trip = val('pki') ? sentMark() : ''; } return x; }));
       packSig = ''; refresh();
     });
   };
@@ -1040,6 +1049,8 @@
   function damageWhen(ms) {
     return new Date(ms).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT';
   }
+  function mailDamage() { return damages().filter(function (x) { return !x.sent || (val('pki') && x.trip === sentMark()); }); }
+  function trailersOf(l) { return l.map(function (x) { return x.trailer; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', '); }
   var dmgTrip = null;   /* the trip's trailer the pick list was last set from */
   function paintDamageTrailer() {
     var box = $('hyDmgTrailer'), from = $('tki'); if (!box || !from) return;
@@ -1183,6 +1194,12 @@
         saveDamages(damages().filter(function (y) { return y.id !== x.id; })); rcptDrop(x.id); paintDamage();
       };
       row.append(share, drop); card.append(img, cap, row);
+      if (x.sent) {
+        var went = document.createElement('p'); went.className = 'hy-hint'; went.textContent = 'Sent to Daniel ' + x.sent + '.';
+        var again = document.createElement('button'); again.type = 'button'; again.className = 'hy-link'; again.textContent = 'Send him this one again';
+        again.onclick = function () { saveDamages(damages().map(function (y) { if (y.id === x.id) { y.sent = ''; y.trip = ''; } return y; })); paintDamage(); toast('It goes with your next email to Daniel.'); };
+        card.append(went, again);
+      }
       return card;
     }));
   }
