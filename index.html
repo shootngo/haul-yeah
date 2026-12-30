@@ -390,6 +390,16 @@ body.nd-menu-open{overflow:hidden}
     <div id="hyDmgList"></div>
   </section>
 
+  <!-- PICTURE BACKUP -->
+  <section class="screen" data-s="backup">
+    <h2>Picture backup</h2>
+    <p class="hy-hint">Your pictures are copied to a folder called Haul Yeah Pictures in your Google Drive, with the same Google sign-in as trip sync.</p>
+    <div class="hy-card"><div class="hy-line"><span>Pictures on this phone</span><b id="hyBkTotal">—</b></div><div class="hy-line"><span>Backed up</span><b id="hyBkDone">—</b></div><div class="hy-line"><span>Last backup</span><b id="hyBkAt">—</b></div></div>
+    <p class="hy-hint" id="hyBkState"></p>
+    <button type="button" class="hy-big" id="hyBkBtn" onclick="hyBackupNow()">☁️ Back up now</button>
+    <p class="hy-hint">Browser data erased? Open this page and sign in with the same Google account. Your pictures come back.</p>
+  </section>
+
   <!-- PAPERWORK AND SDS -->
   <section class="screen" data-s="papers">
     <h2>Paperwork</h2>
@@ -441,6 +451,15 @@ body.nd-menu-open{overflow:hidden}
   <!-- INSTALL -->
   <section class="screen" data-s="install"><div id="hyInstall"></div></section>
 
+  <!-- PASTE SETUP -->
+  <section class="screen" data-s="paste">
+    <h2>Paste setup here</h2>
+    <p class="hy-hint">Copy the whole message you were texted. Then press and hold in the box and tap <b>Paste</b>.</p>
+    <textarea id="hyPasteHere" class="hy-pastebox" rows="6" placeholder="Paste here"></textarea>
+    <button type="button" class="hy-big" onclick="hyPasteHere()">Save setup</button>
+    <p class="hy-hint">No message yet? Open Menu and tap Get authorization.</p>
+  </section>
+
   <!-- SETUP LINK -->
   <section class="screen" data-s="setup">
     <h2>Setup link</h2>
@@ -460,6 +479,10 @@ body.nd-menu-open{overflow:hidden}
 <div class="overlay" id="menuOverlay">
   <div class="menu">
     <div class="menu-head">Menu</div>
+    <div id="hyAuthBlock" hidden>
+      <div class="menu-item hy-auth" onclick="hyAskSetup()">🔑 Get authorization</div>
+      <div class="menu-item hy-auth" onclick="hyMenuGo('paste')">📋 Paste setup here</div>
+    </div>
     <div class="menu-item" onclick="saveRecord()">💾 Save trip</div>
     <div class="menu-item" onclick="viewSavedRecords()">📋 Saved trips</div>
     <div class="menu-item" onclick="hyPrint()">🖨️ Print / Save as PDF</div>
@@ -482,6 +505,7 @@ body.nd-menu-open{overflow:hidden}
     <div class="menu-item" id="nickeyExportMenuItem" onclick="exportNickeyBackup()">📦 Export backup</div>
     <div class="menu-item" id="nickeyImportMenuItem" onclick="importNickeyBackup()">📥 Import backup</div>
     <div class="menu-item" id="nickeyRestoreMenuItem" onclick="restoreNickeyDriveBackup()">☁️ Restore from Drive backup</div>
+    <div class="menu-item" onclick="hyMenuGo('backup')">☁️ Picture backup</div>
     <div class="menu-item" onclick="ndCheckForUpdate()">🔄 Check for update</div>
     <div class="menu-item" onclick="changeDriverName()">👤 Change driver name</div>
     <div class="menu-item menu-danger" onclick="clearForm()">🗑️ Clear form / new trip</div>
@@ -2617,5 +2641,6 @@ if ('serviceWorker' in navigator) {
 }
 </script>
 <script src="magic-man.js"></script>
+<script src="hy-backup.js"></script>
 </body>
 </html>

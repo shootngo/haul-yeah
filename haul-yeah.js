@@ -35,6 +35,7 @@
     refresh();
     if (s === 'sheets') paintSheets();
     if (s === 'damage') paintDamage();
+    if (s === 'backup' && window.hyBackupPaint) window.hyBackupPaint();
     window.scrollTo(0, 0);
   }
   window.hyGo = function (s) {
@@ -118,6 +119,12 @@
     if ($('hyExpTrip')) $('hyExpTrip').textContent = !val('pki') ? 'No trip number yet. What you add waits here until the trip has one.'
       : 'Goes with trip ' + val('pki') + (isSent() ? ', which was already sent to Daniel. Send it again so he gets what you add.' : '.');
     $('hyCustLine').textContent = (val('customerSelect') || 'No customer picked') + ' · ' + (val('tki') || 'no tanker');
+    var ask = $('hyAuthBlock');
+    if (ask) {
+      ask.hidden = authorized();
+      /* the very first thing in the menu, above the sync line that is added later */
+      if (ask.parentNode.firstElementChild !== ask) ask.parentNode.prepend(ask);
+    }
     var p = window.hyPrivate();
     $('hyAccount').textContent = p.account || 'Not on this phone yet. Add it in Menu, Setup link.';
     thumbs();
@@ -176,7 +183,7 @@
       return new Promise(function (res, rej) {
         var t = d.transaction('r', 'readwrite');
         t.objectStore('r').put(data, id);
-        t.oncomplete = function () { res(); };
+        t.oncomplete = function () { res(); if (window.hyBackupSoon) window.hyBackupSoon(); };
         t.onerror = t.onabort = function () { rej(t.error); };
       });
     });
@@ -193,6 +200,11 @@
 
   var pending = '';
   function rcptDrop(id) {
+    /* noted, so the backup does not bring a deleted picture back */
+    if (id.indexOf('Q-') !== 0) {
+      try { var g = JSON.parse(localStorage.getItem('hyGone') || '[]') || []; g.push(id); localStorage.setItem('hyGone', JSON.stringify(g)); } catch (e) {}
+      if (window.hyBackupSoon) window.hyBackupSoon();
+    }
     db().then(function (d) { d.transaction('r', 'readwrite').objectStore('r').delete(id); }).catch(function () {});
   }
   function shrink(file, edge, quality) {
@@ -1411,12 +1423,43 @@
   };
   window.hyShareLink = function () {
     var link = val('hyLinkBox');
+    /* the words travel with the link, so the other driver knows what to do with it */
+    var note = 'Haul Yeah setup. Android: tap the link. iPhone: copy this whole message, open Haul Yeah, tap Menu, then Paste setup here.\n\n' + link;
     var copy = function () {
-      if (navigator.clipboard) navigator.clipboard.writeText(link).then(function () { toast('Link copied.'); }, function () { $('hyLinkBox').select(); });
+      if (navigator.clipboard) navigator.clipboard.writeText(note).then(function () { toast('Message copied.'); }, function () { $('hyLinkBox').select(); });
       else $('hyLinkBox').select();
     };
-    if (navigator.share) navigator.share({ text: link }).catch(function (e) { if (!e || e.name !== 'AbortError') copy(); });
+    if (navigator.share) navigator.share({ text: note }).catch(function (e) { if (!e || e.name !== 'AbortError') copy(); });
     else copy();
+  };
+  /* ── Asking for the setup, from a phone that has none ────────────────── */
+  /* This phone is set up once it has a setup link, or a dispatcher or carrier contact of its own. */
+  function authorized() {
+    return !!(localStorage.getItem('hyAuthorized') || (window.hyPrivate().daniel || {}).phone || window.ndGetContactEmail('dispatch', ''));
+  }
+  window.hyAskSetup = function () {
+    var name = (localStorage.getItem('currentDriver') || '').trim();
+    if (!name || name === 'Unknown Driver') {
+      name = (prompt('Your full name:') || '').trim();
+      if (!name) return;
+      localStorage.setItem('currentDriver', name);
+      if ($('driverBadge')) $('driverBadge').textContent = '👤 ' + name;
+    }
+    var mail = localStorage.getItem('ndsync_userEmail') || '';
+    var ask = 'Haul Yeah: please send me the setup link.\nName: ' + name + (mail ? '\nGoogle account: ' + mail : '');
+    window.hyCloseMenu();
+    function byText() {
+      if (navigator.clipboard) navigator.clipboard.writeText(ask).catch(function () {});
+      location.href = 'sms:?body=' + encodeURIComponent(ask);
+    }
+    toast('Send it by text to whoever gave you the app.');
+    if (navigator.share) navigator.share({ text: ask }).catch(function (e) { if (!e || e.name !== 'AbortError') byText(); });
+    else byText();
+  };
+  window.hyPasteHere = function () {
+    if (!openLink(val('hyPasteHere').trim())) { toast('That is not the setup message. Copy the whole text and paste again.'); return; }
+    $('hyPasteHere').value = '';
+    if (authorized()) window.hyGo('home');
   };
   function openLink(text) {
     var m = /#setup=([A-Za-z0-9_-]+)/.exec(text || '');
@@ -1437,7 +1480,9 @@
     if (v.geminiKey) has.push('Bill-scan key');
     if (confirm('Save these settings on this phone? Only say OK if you know who sent the link.\n\n• ' + has.join('\n• '))) {
       applySettings(v);
+      localStorage.setItem('hyAuthorized', new Date().toISOString());
       $('hySetupForm').innerHTML = '';
+      later();
       toast('Settings saved on this phone.');
     }
     return true;
@@ -1782,6 +1827,7 @@
     ['hyBillCam', 'hyBillPick'].forEach(function (id) {
       on(id, 'change', function () { addBillFiles(this.files); });
     });
+    on('hyPasteHere', 'paste', function () { setTimeout(function () { if (/#setup=/.test(val('hyPasteHere'))) window.hyPasteHere(); }, 50); });
     on('hyDmgCam', 'change', function () { if (this.files && this.files[0]) addDamage([this.files[0]]); });
     on('hyDmgPick', 'change', function () { if (this.files && this.files.length) addDamage(this.files, true); });
     on('hyLbs', 'input', function () {

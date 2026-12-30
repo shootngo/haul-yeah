@@ -51,6 +51,8 @@ html body{background:#fff !important;color:var(--hy-ink);font-family:'Barlow',sy
 .hy-stage i{font-style:normal;flex:none;width:40px;height:40px;border-radius:50%;background:var(--hy-tint);color:var(--hy-deep);display:flex;align-items:center;justify-content:center;font:800 22px 'Barlow Condensed',sans-serif}
 .hy-stage.done i{background:#1E7B34;color:#fff}
 .hy-more{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.menu .menu-item.hy-auth{background:var(--hy-orange) !important;color:#fff !important;font-weight:800}
+.screen textarea.hy-pastebox{border:3px dashed var(--hy-orange);min-height:170px;font-size:18px}
 .hy-more button.hy-wide{grid-column:1/-1}
 .hy-load{display:flex;gap:10px;align-items:center}
 .hy-load input{flex:1;min-width:0}
