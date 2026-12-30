@@ -1,0 +1,15 @@
+# Native Android wrapper build products
+native/node_modules/
+native/www/
+native/android/.gradle/
+native/android/build/
+native/android/app/build/
+native/android/captures/
+native/android/local.properties
+native/android/app/release/
+native/dist/
+*.apk
+*.aab
+*.keystore
+*.jks
+keystore.properties
