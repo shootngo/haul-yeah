@@ -381,10 +381,12 @@ body.nd-menu-open{overflow:hidden}
   <!-- DAMAGE PHOTOS -->
   <section class="screen" data-s="damage">
     <h2>Damage photo</h2>
-    <p class="hy-hint">Each picture is stamped with the date, time and trailer number and kept on this phone. Nothing is sent unless you tap Share.</p>
+    <p class="hy-hint">Each picture is stamped with the date, time and trailer number and kept on this phone. A gallery picture gets the date it was taken, or the date you added it if it has none. Nothing is sent unless you tap Share.</p>
     <div class="fld"><label for="hyDmgTrailer">Trailer</label><select id="hyDmgTrailer"></select></div>
     <button type="button" class="hy-big" onclick="hyTakeDamage()">📷 Take damage photo</button>
     <input type="file" id="hyDmgCam" accept="image/*" capture="environment" hidden>
+    <button type="button" class="hy-ghost" onclick="hyPickDamage()">🖼️ Pick from gallery</button>
+    <input type="file" id="hyDmgPick" accept="image/*" multiple hidden>
     <div id="hyDmgList"></div>
   </section>
 

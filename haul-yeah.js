@@ -1071,27 +1071,94 @@
     if (!val('hyDmgTrailer')) { toast('Pick the trailer first.'); return; }
     $('hyDmgCam').value = ''; $('hyDmgCam').click();
   };
-  function addDamage(file) {
-    var trailer = val('hyDmgTrailer'), at = file.lastModified || Date.now();
+  window.hyPickDamage = function () {
+    if (!val('hyDmgTrailer')) { toast('Pick the trailer first.'); return; }
+    $('hyDmgPick').value = ''; $('hyDmgPick').click();
+  };
+  /* When a gallery picture was taken, as the camera wrote it inside the file. '' if it did not. */
+  function takenAt(file) {
+    return new Promise(function (res) {
+      var r = new FileReader();
+      r.onerror = function () { res(null); };
+      r.onload = function () {
+        try { res(exifDate(new DataView(r.result))); } catch (e) { res(null); }
+      };
+      r.readAsArrayBuffer(file.slice(0, 262144));
+    });
+  }
+  function exifDate(v) {
+    if (v.getUint16(0) !== 0xFFD8) return null;
+    var at = 2;
+    while (at + 10 < v.byteLength) {
+      var mark = v.getUint16(at), len = v.getUint16(at + 2);
+      if (mark === 0xFFE1 && v.getUint32(at + 4) === 0x45786966) break;   /* "Exif" */
+      if ((mark & 0xFF00) !== 0xFF00 || mark === 0xFFDA) return null;
+      at += 2 + len;
+    }
+    var t = at + 10, le = v.getUint16(t) === 0x4949;
+    function u16(o) { return v.getUint16(t + o, le); }
+    function u32(o) { return v.getUint32(t + o, le); }
+    function tags(dir) {
+      var out = {};
+      for (var i = 0, n = u16(dir); i < n; i++) { var e = dir + 2 + i * 12; out[u16(e)] = e; }
+      return out;
+    }
+    function text(e) {
+      var n = u32(e + 4), o = n > 4 ? u32(e + 8) : e + 8, s = '';
+      for (var i = 0; i < n - 1; i++) s += String.fromCharCode(v.getUint8(t + o + i));
+      return s;
+    }
+    var top = tags(u32(4));
+    if (!top[0x8769]) return null;
+    var sub = tags(u32(top[0x8769] + 8)), e = sub[0x9003] || sub[0x9004];
+    if (!e) return null;
+    var m = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d)/.exec(text(e));
+    if (!m || m[1] === '0000') return null;
+    var zone = sub[0x9011] ? /^([+-])(\d\d):(\d\d)/.exec(text(sub[0x9011])) : null;
+    var ms = Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]);
+    if (!zone) return { ms: ms, clock: true };   /* the camera's own clock, zone not recorded */
+    return { ms: ms - (zone[1] === '-' ? -1 : 1) * (zone[2] * 60 + +zone[3]) * 60000, clock: false };
+  }
+  function keepDamage(file, trailer, at, line) {
     var id = 'DMG-' + Date.now() + '-' + Math.floor(Math.random() * 100000);
     return shrink(file, 1600, 0.85)
-      .then(function (d) { return stamp(d, damageWhen(at) + '  •  Trailer ' + trailer); })
+      .then(function (d) { return stamp(d, line + '  •  Trailer ' + trailer); })
       .then(function (d) { return rcptPut(id, d); })
       .then(function () {
-        var l = damages(); l.push({ id: id, trailer: trailer, at: at }); saveDamages(l);
-        paintDamage(); toast('Saved with the date, time and trailer.');
-      }, function () { toast('That picture could not be saved. Take it again.'); });
+        var l = damages(); l.push({ id: id, trailer: trailer, at: at.ms, clock: !!at.clock, note: at.note || '' }); saveDamages(l);
+        return true;
+      }, function () { return false; });
+  }
+  /* The date on a saved picture, the same words as its stamp. */
+  function damageDate(x) {
+    var when = x.clock ? new Date(x.at).toLocaleString('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) : damageWhen(x.at);
+    return x.note ? x.note + ' ' + when : when;
+  }
+  function addDamage(files, fromGallery) {
+    var trailer = val('hyDmgTrailer'), list = Array.prototype.slice.call(files || []), failed = 0;
+    return list.reduce(function (p, file) {
+      return p.then(function () {
+        return (fromGallery ? takenAt(file) : Promise.resolve({ ms: file.lastModified || Date.now() })).then(function (found) {
+          var at = found || { ms: Date.now() };
+          if (fromGallery) at.note = found ? 'Taken' : 'Added';
+          return keepDamage(file, trailer, at, damageDate({ at: at.ms, clock: at.clock, note: at.note })).then(function (ok) { if (!ok) failed++; });
+        });
+      });
+    }, Promise.resolve()).then(function () {
+      paintDamage();
+      toast(failed ? (failed === list.length ? 'That picture could not be saved. Try again.' : failed + ' pictures could not be saved.') : 'Saved with the date and trailer.');
+    });
   }
   function damageFile(data, x) {
     var bin = atob(data.split(',')[1]), b = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) b[i] = bin.charCodeAt(i);
-    var day = new Date(x.at).toLocaleDateString('en-CA', { timeZone: 'America/Chicago' });
+    var day = new Date(x.at).toLocaleDateString('en-CA', { timeZone: x.clock ? 'UTC' : 'America/Chicago' });
     return new File([b], 'damage-' + x.trailer.replace(/[^A-Za-z0-9]+/g, '') + '-' + day + '.jpg', { type: 'image/jpeg' });
   }
   function shareDamage(data, x) {
     if (!data) return;
     var file = damageFile(data, x);
-    var line = 'Damage on trailer ' + x.trailer + ', ' + damageWhen(x.at);
+    var line = 'Damage on trailer ' + x.trailer + ', ' + damageDate(x).replace(/^(Taken|Added) /, function (w) { return w.toLowerCase(); });
     function keep() { download(file); toast('Saved to your Downloads.'); }
     if (navigator.canShare && navigator.canShare({ files: [file] })) {
       navigator.share({ files: [file], title: line, text: line }).catch(function (e) { if (!e || e.name !== 'AbortError') keep(); });
@@ -1106,7 +1173,7 @@
       var card = document.createElement('div'); card.className = 'hy-dmg';
       var img = document.createElement('img'); img.alt = 'Damage on trailer ' + x.trailer;
       rcptGet(x.id).then(function (d) { if (d) img.src = d; });
-      var cap = document.createElement('p'); cap.textContent = x.trailer + ' · ' + damageWhen(x.at);
+      var cap = document.createElement('p'); cap.textContent = x.trailer + ' · ' + damageDate(x);
       var row = document.createElement('div'); row.className = 'hy-inline';
       var share = document.createElement('button'); share.type = 'button'; share.className = 'hy-save'; share.textContent = 'Share';
       share.onclick = function () { shareDamage(img.getAttribute('src'), x); };
@@ -1698,7 +1765,8 @@
     ['hyBillCam', 'hyBillPick'].forEach(function (id) {
       on(id, 'change', function () { addBillFiles(this.files); });
     });
-    on('hyDmgCam', 'change', function () { if (this.files && this.files[0]) addDamage(this.files[0]); });
+    on('hyDmgCam', 'change', function () { if (this.files && this.files[0]) addDamage([this.files[0]]); });
+    on('hyDmgPick', 'change', function () { if (this.files && this.files.length) addDamage(this.files, true); });
     on('hyLbs', 'input', function () {
       var w = $('tw'); w.value = this.value;
       w.dispatchEvent(new Event('input', { bubbles: true }));
