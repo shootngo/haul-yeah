@@ -12,7 +12,7 @@
 
 'use strict';
 
-const CACHE_VERSION = 'v1.2.5-1';
+const CACHE_VERSION = 'v1.2.6-1';
 const CACHE_NAME    = 'haulyeah-shell-' + CACHE_VERSION;
 const FONT_CACHE    = 'haulyeah-fonts-' + CACHE_VERSION;
 
@@ -29,6 +29,7 @@ const PRECACHE_URLS = [
   './haul-yeah.css',
   './haul-yeah.js',
   './hy-backup.js',
+  './hy-dropsync.js',
   './magic-man.js',
   './mm-done.svg',
   './mm-ending.webp',

@@ -281,6 +281,7 @@
     pill.id = 'ndsyncPill';
     pill.innerHTML = '<span class="ndot"></span><span id="ndsyncPillText">Not signed in</span>';
     pill.addEventListener('click', () => {
+      if (dropSyncOn() && window.hyDropSyncNow) { window.hyDropSyncNow(); return; }
       // One tap to renew when Google's token expired — user gesture lets GIS open.
       if (reconnectNeeded && loginHint() && !tokenUsable() && !dropBoxOn()) {
         lastError = null;
@@ -384,6 +385,11 @@
     const item = document.getElementById('ndsyncMenuItem');
     if (!item) return;
     const knownEmail = loginHint();
+    if (dropSyncOn() && !(isSignedIn && tokenUsable())) {
+      item.style.cssText = 'cursor:pointer;';
+      item.innerHTML = '☁️ Google sign-in: not needed<span style="font-size:11px;color:#6B625A;display:block;margin-top:3px;font-weight:400;">Your drop box does the syncing</span>';
+      return;
+    }
     if (isSignedIn && tokenUsable()){
       item.style.cssText = 'cursor:pointer;background:#E6F4E9;border:1px solid #1E7B34;color:#1E7B34;';
       item.innerHTML = '☁️ Cloud Sync — ' + (knownEmail || 'Signed In') +
@@ -406,7 +412,12 @@
     return !!(window.NickeyDropBox && window.NickeyDropBox.isOn());
   }
 
+  function dropSyncOn(){
+    return dropBoxOn() && localStorage.getItem('hyDropSync') === '1';
+  }
+
   function showPill(state, text){
+    if (dropSyncOn()) return;
     const pill = document.getElementById('ndsyncPill');
     const textEl = document.getElementById('ndsyncPillText');
     if (!pill || !textEl) return;
@@ -1258,6 +1269,7 @@
     openModal, closeModal,
     // Call straight from a Save tap: Google only hands out a new pass on a tap.
     renewOnTap(){
+      if (dropSyncOn()) return false;
       if (dropBoxOn() && !tokenUsable()) return false;
       if (tokenValid() || !loginHint() || !navigator.onLine || silentRefreshPending) return false;
       if (!ensureTokenClient()) return false;
@@ -1273,6 +1285,10 @@
     tokenValid,
     tokenUsable,
     getFolderId: () => folderId,
+    payload: buildPayload,
+    apply: applyPayload,
+    pulled: notifyPageOfPull,
+    relabel: refreshMenuLabel,
     ensureFolder,
     adoptToken(token, expiresInSec, email){
       if (!token) return;

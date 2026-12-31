@@ -1,6 +1,6 @@
-/* hy-backup.js — copies Haul Yeah's pictures to the driver's own Google Drive, with the same
-   Google sign-in as the trip sync, and brings them back onto a phone that lost them.
-   It never asks for a sign-in by itself: it runs whenever the trip sync's sign-in is live. */
+/* hy-backup.js — copies Haul Yeah's pictures somewhere safe and brings them back onto a phone
+   that lost them: through the drop box when it is connected (no sign-in), otherwise to the
+   driver's own Google Drive with the trip sync's sign-in. It never asks for a sign-in by itself. */
 (function () {
   'use strict';
   var API = 'https://www.googleapis.com/drive/v3/files';
@@ -12,7 +12,12 @@
   function get(k, d) { try { var v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } }
   function put(k, v) { localStorage.setItem(k, JSON.stringify(v)); }
   function union(a, b) { return a.concat(b.filter(function (x) { return a.indexOf(x) === -1; })); }
-  function signedIn() { return !!(window.NDSync && window.NDSync.tokenUsable()); }
+  function viaDrop() { return !!(window.hyDrop && window.hyDrop.on()); }
+  function signedIn() { return viaDrop() || !!(window.NDSync && window.NDSync.tokenUsable()); }
+  function doneKey() { return viaDrop() ? 'hyDropPicsDone' : 'hyBackupDone'; }
+  /* Another driver's pay sheets sit on the drop box owner's Drive only after they say yes. */
+  function payAllowed() { return !viaDrop() || window.hyDrop.owner() || localStorage.getItem('hyPayOk') === 'yes'; }
+  function mayCopy(id) { return payAllowed() || id.indexOf('PAY-') !== 0; }
 
   /* ── Pictures on this phone ──────────────────────────────────────────── */
   function db() {
@@ -127,20 +132,61 @@
     return out;
   }
 
-  /* ── One pass: bring back what is missing here, send what Drive lacks ── */
+  /* ── Where the copies go ─────────────────────────────────────────────── */
+  function driveStore() {
+    var home, listId;
+    return {
+      load: function () {
+        return folder().then(function (id) {
+          home = id;
+          return find("name='" + LIST + "' and '" + home + "' in parents");
+        }).then(function (id) {
+          listId = id;
+          return id ? call(API + '/' + id + '?alt=media').then(function (r) { return r.json(); }) : {};
+        });
+      },
+      get: function (f) {
+        return call(API + '/' + f.file + '?alt=media').then(function (r) { return r.blob(); })
+          .then(function (b) { return asData(new Blob([b], { type: f.mime })); })
+          .catch(function (e) { if (e.status !== 404) throw e; return ''; });
+      },
+      put: function (old, id, mime, data) {
+        var name = id + (mime === 'application/pdf' ? '.pdf' : mime === 'image/png' ? '.png' : '.jpg');
+        return send(old ? old.file : '', home, name, mime, bytes(data));
+      },
+      save: function (list) { return send(listId, home, LIST, 'application/json', JSON.stringify(list)).then(function (id) { listId = id; }); }
+    };
+  }
+  function dropStore() {
+    var rev = 0, ask = window.hyDrop.ask;
+    return {
+      load: function () { return ask('docGet', { name: 'pictures' }).then(function (r) { rev = r.rev; return r.doc || {}; }); },
+      get: function (f) {
+        return ask('picGet', { file: f.file }).then(function (r) { return r.ok ? 'data:' + f.mime + ';base64,' + r.data : ''; });
+      },
+      put: function (old, id, mime, data) {
+        return ask('picPut', { id: id, mime: mime, file: old ? old.file : '', data: data.slice(data.indexOf(',') + 1) })
+          .then(function (r) { return r.file; });
+      },
+      save: function (list) {
+        return ask('docPut', { name: 'pictures', rev: rev, doc: list }).then(function (r) {
+          if (r.conflict) throw new Error('Changed on another device');
+          rev = r.rev;
+        });
+      }
+    };
+  }
+
+  /* ── One pass: bring back what is missing here, send what is not copied yet ── */
   function pass() {
-    var home, listId, list, gone, here, done = get('hyBackupDone', {}), back = 0, missed = 0, count = 0;
-    return folder().then(function (id) {
-      home = id;
-      return find("name='" + LIST + "' and '" + home + "' in parents");
-    }).then(function (id) {
-      listId = id;
-      return id ? call(API + '/' + id + '?alt=media').then(function (r) { return r.json(); }) : {};
-    }).then(function (far) {
+    var store = viaDrop() ? dropStore() : driveStore(), key = doneKey();
+    var list, gone, here, done = get(key, {}), back = 0, missed = 0, count = 0;
+    return store.load().then(function (far) {
       list = { version: 1, pictures: far.pictures || {} };
       gone = union(get('hyGone', []), far.gone || []);
       if (gone.length) put('hyGone', gone);
       list.lists = mergeLists(far.lists || {}, gone);
+      if (!payAllowed()) delete list.lists.hyPaySheets;
       list.gone = gone;
       return ids();
     }).then(function (found) {
@@ -148,25 +194,23 @@
       var missing = Object.keys(list.pictures).filter(function (id) { return here.indexOf(id) === -1 && gone.indexOf(id) === -1; });
       return missing.reduce(function (p, id) {
         return p.then(function () {
-          var f = list.pictures[id];
-          return call(API + '/' + f.file + '?alt=media').then(function (r) { return r.blob(); })
-            .then(function (b) { return asData(new Blob([b], { type: f.mime })); })
-            .then(function (d) { done[id] = d.length; back++; return write(id, d); })
-            .catch(function (e) { if (e.status !== 404) throw e; missed++; });
+          return store.get(list.pictures[id]).then(function (d) {
+            if (!d) { missed++; return; }
+            done[id] = d.length; back++; return write(id, d);
+          });
         });
       }, Promise.resolve());
     }).then(function () {
-      return here.filter(function (id) { return gone.indexOf(id) === -1; }).reduce(function (p, id) {
+      return here.filter(function (id) { return gone.indexOf(id) === -1 && mayCopy(id); }).reduce(function (p, id) {
         return p.then(function () {
           return read(id).then(function (d) {
             var m = /^data:([^;,]+)[;,]/.exec(typeof d === 'string' ? d : '');
             if (!m) return;
             var old = list.pictures[id];
             if (old && old.len === d.length) { done[id] = d.length; return; }
-            var name = id + (m[1] === 'application/pdf' ? '.pdf' : m[1] === 'image/png' ? '.png' : '.jpg');
-            return send(old ? old.file : '', home, name, m[1], bytes(d)).then(function (file) {
+            return store.put(old, id, m[1], d).then(function (file) {
               list.pictures[id] = { file: file, len: d.length, mime: m[1] };
-              done[id] = d.length; put('hyBackupDone', done); paint();
+              done[id] = d.length; put(key, done); paint();
               /* save the list now and then, so a lost signal does not lose the work */
               if (++count % 5 === 0) return save();
             });
@@ -174,17 +218,17 @@
         });
       }, Promise.resolve());
     }).then(save).then(function () {
-      put('hyBackupDone', done);
+      put(key, done);
       localStorage.setItem('hyBackupAt', String(Date.now()));
       if (back && window.hyRefresh) {
         window.hyRefresh();
-        if (window.hyToast) window.hyToast(back + (back === 1 ? ' picture' : ' pictures') + ' brought back from your Drive.');
+        if (window.hyToast) window.hyToast(back + (back === 1 ? ' picture' : ' pictures') + ' brought back.');
       }
-      if (missed) problem = missed + ' could not be found in Drive.';
+      if (missed) problem = missed + ' could not be found.';
     });
     function save() {
       list.savedAt = new Date().toISOString();
-      return send(listId, home, LIST, 'application/json', JSON.stringify(list)).then(function (id) { listId = id; });
+      return store.save(list);
     }
   }
   function run() {
@@ -203,7 +247,12 @@
   function paint() {
     if (!$('hyBkTotal')) return;
     ids().then(function (all) {
-      var done = get('hyBackupDone', {}), sent = all.filter(function (id) { return done[id]; }).length;
+      var done = get(doneKey(), {}), sent = all.filter(function (id) { return done[id]; }).length;
+      var drop = viaDrop();
+      if ($('hyBkWhere')) $('hyBkWhere').textContent = drop ? 'Your pictures are copied through your drop box. No sign-in needed.'
+        : 'Your pictures are copied to a folder called Haul Yeah Pictures in your Google Drive, with the same Google sign-in as trip sync.';
+      if ($('hyBkBack')) $('hyBkBack').textContent = drop ? 'Browser data erased? Connect your drop box again and your pictures come back.'
+        : 'Browser data erased? Open this page and sign in with the same Google account. Your pictures come back.';
       var at = +localStorage.getItem('hyBackupAt');
       $('hyBkTotal').textContent = all.length;
       $('hyBkDone').textContent = sent;

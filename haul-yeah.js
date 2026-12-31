@@ -1331,7 +1331,7 @@
     ['dName', 'Carrier contact name', 'text'], ['dTitle', 'Their title', 'text'], ['dPhone', 'Their phone', 'tel'],
     ['cDispatch', 'Dispatcher email', 'email'], ['copyTo', 'Also send my signed bills and pictures to', 'email'], ['cIntermodal', 'Intermodal dispatcher email', 'email'], ['cBookkeeper', 'Bookkeeper email', 'email'],
     ['obsEmails', 'Site checklist problem emails (with commas)', 'text'], ['account', 'Cab card / account number', 'text'],
-    ['dropUrl', 'Drop box address', 'url'], ['dropCode', 'Drop box code', 'text'], ['dropOwner', 'Whose drop box it is', 'text'], ['botUrl', 'Bot address', 'url'], ['botKey', 'Bot key', 'text']
+    ['dropUrl', 'Drop box address', 'url'], ['dropCode', 'Drop box code (the code made for that driver)', 'text'], ['dropOwner', 'Whose drop box it is', 'text'], ['botUrl', 'Bot address', 'url'], ['botKey', 'Bot key', 'text']
   ];
   function contacts() {
     try { return JSON.parse(localStorage.getItem('nickeyContacts') || '[]') || []; } catch (e) { return []; }
@@ -1350,7 +1350,7 @@
       dName: d.name || '', dTitle: d.title || '', dPhone: d.phone || '',
       cDispatch: window.ndGetContactEmail('dispatch', ''), cIntermodal: window.ndGetContactEmail('intermodal', ''), cBookkeeper: window.ndGetContactEmail('bookkeeper', ''),
       copyTo: p.copyTo || '', dropOwner: p.dropOwner || (get('nickeyDropBoxUrl') ? get('currentDriver') : ''), obsEmails: p.obsEmails || '', account: p.account || '',
-      dropUrl: get('nickeyDropBoxUrl'), dropCode: get('nickeyDropBoxCode'), botUrl: get('nickeyBotApiUrl'), botKey: get('nickeyBotApiKey'),
+      dropUrl: get('nickeyDropBoxUrl'), dropCode: '', botUrl: get('nickeyBotApiUrl'), botKey: get('nickeyBotApiKey'),
       units: p.units || {}
     };
   }
@@ -1367,7 +1367,7 @@
   function paintCopyNote() {
     var owner = window.hyPrivate().dropOwner || 'the owner of the drop box';
     $('hyCopyNote').hidden = !localStorage.getItem('nickeyDropBoxUrl');
-    $('hyCopyNote').textContent = 'Your trips, bills, inspections and receipts are copied to ' + owner + ' by themselves when you send a trip or start a new one.';
+    $('hyCopyNote').textContent = 'Your trips, bills, inspections, receipts and pictures are saved on the Google Drive of ' + owner + ', in a folder of your own, so your devices stay in step.';
   }
   function readSetupForm() {
     var v = {};
@@ -1411,7 +1411,9 @@
     if (s(v.geminiKey)) localStorage.setItem('geminiApiKey', s(v.geminiKey));
   }
   window.hySaveSetupForm = function (say) {
-    applySettings(readSetupForm());
+    var v = readSetupForm();
+    delete v.dropCode;   /* a code typed here is for another driver's link, not for this phone */
+    applySettings(v);
     paintCopyNote();
     if (say) toast('Saved on this phone.');
     refresh();
@@ -1431,6 +1433,7 @@
     var v = readSetupForm();
     Object.keys(v).forEach(function (k) { if (!v[k] || (k === 'units' && !Object.keys(v[k]).length)) delete v[k]; });
     if ($('hyIncludeKey').checked && localStorage.getItem('geminiApiKey')) v.geminiKey = localStorage.getItem('geminiApiKey');
+    if ($('hyIncludeCode').checked && localStorage.getItem('nickeyDropBoxCode')) v.dropCode = localStorage.getItem('nickeyDropBoxCode');
     if (!Object.keys(v).length) { toast('Fill something in first.'); return; }
     var link = APP_URL + '#setup=' + b64(v);
     $('hyLinkOut').innerHTML = '<p class="hy-hint">Text this only to a driver you trust. Anyone with it can read everything above.</p><div class="fld"><textarea readonly rows="4" id="hyLinkBox"></textarea></div><button type="button" class="hy-big" onclick="hyShareLink()">Send or copy the link</button>';
@@ -1490,7 +1493,7 @@
     if (v.cBookkeeper) has.push('Earnings mail goes to ' + v.cBookkeeper);
     if (v.obsEmails) has.push('Site checklist problem emails');
     if (v.account || v.units) has.push('Truck and trailer numbers');
-    if (v.dropUrl) has.push('Your trips, bills, inspections and receipts are copied to ' + (v.dropOwner || 'the owner of this drop box') + ' by themselves when you send or finish a trip');
+    if (v.dropUrl) has.push('Your trips, bills, inspections, receipts and pictures are saved on the Google Drive of ' + (v.dropOwner || 'the owner of this drop box') + ', in a folder of your own, so your devices stay in step');
     if (v.botUrl) has.push('Trips come from ' + v.botUrl);
     if (v.geminiKey) has.push('Bill-scan key');
     if (confirm('Save these settings on this phone? Only say OK if you know who sent the link.\n\n• ' + has.join('\n• '))) {
