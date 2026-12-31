@@ -22,6 +22,23 @@
     if (o && o.style.display === 'flex') window.toggleMenu();
   };
 
+  /* Menu sections: each one opens on a tap, and they are all shut again the next time. */
+  (function () {
+    var o = $('menuOverlay');
+    if (!o) return;
+    var groups = o.querySelectorAll('details.hy-group');
+    groups.forEach(function (d) {
+      d.addEventListener('toggle', function () {
+        if (!d.open) return;
+        groups.forEach(function (x) { if (x !== d) x.open = false; });
+        d.scrollIntoView({ block: 'nearest' });
+      });
+    });
+    new MutationObserver(function () {
+      if (o.style.display !== 'flex') groups.forEach(function (d) { d.open = false; });
+    }).observe(o, { attributes: true, attributeFilter: ['style'] });
+  }());
+
   /* ── Screens ─────────────────────────────────────────────────────────── */
   function current() {
     var s = location.hash.slice(1);
@@ -122,8 +139,6 @@
     var ask = $('hyAuthBlock');
     if (ask) {
       ask.hidden = authorized();
-      /* the very first thing in the menu, above the sync line that is added later */
-      if (ask.parentNode.firstElementChild !== ask) ask.parentNode.prepend(ask);
     }
     var p = window.hyPrivate();
     $('hyAccount').textContent = p.account || 'Not on this phone yet. Add it in Menu, Setup link.';

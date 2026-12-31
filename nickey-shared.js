@@ -417,7 +417,7 @@
   };
 
   // ── App version / service worker updates ──────────────────────────────────
-  w.ND_APP_VERSION = 'V 1.2.4';
+  w.ND_APP_VERSION = 'V 1.2.5';
   w.ND_SW_CHECK_SETTLE_MS = 500;
   w.ND_SW_RELOAD_MS = 1800;
 

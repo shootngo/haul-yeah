@@ -164,7 +164,7 @@
     item.id = 'nickeyDropBoxMenuItem';
     item.style.cursor = 'pointer';
     item.addEventListener('click', setUp);
-    menu.appendChild(item);
+    (root.document.getElementById('hyBackupSub') || menu).appendChild(item);
     paintItem();
   }
 

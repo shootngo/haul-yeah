@@ -485,30 +485,48 @@ body.nd-menu-open{overflow:hidden}
     </div>
     <div class="menu-item" onclick="saveRecord()">💾 Save trip</div>
     <div class="menu-item" onclick="viewSavedRecords()">📋 Saved trips</div>
-    <div class="menu-item" onclick="hyPrint()">🖨️ Print / Save as PDF</div>
     <div class="menu-item" onclick="openBuys()">🧾 Paid it myself</div>
-    <div class="menu-item" onclick="openPayAnalyzer()">📊 Pay analyzer</div>
-    <a href="earnings.html" class="menu-item">💰 Earnings &amp; expenses</a>
     <a href="inspection.html" class="menu-item">🚛 Trailer inspection</a>
-    <a href="site-observation.html" class="menu-item">📋 Site observation checklist</a>
     <div class="menu-item" onclick="openRoadsideEmergencies()">🚨 Roadside emergencies</div>
     <div class="menu-item" onclick="hyMenuGo('responder')">⛑️ First responder page</div>
-    <div class="menu-item" onclick="openSettings()">⚙️ Settings</div>
-    <div class="menu-item" onclick="hyMenuGo('setup')">🔐 Setup link</div>
-    <div class="menu-item" onclick="toggleMenu();ndOpenPayPercent()">💵 My pay percent</div>
-    <div class="menu-head">Install Haul Yeah</div>
-    <div class="menu-item" onclick="hyInstall('iPhone')">📲 Install on iPhone</div>
-    <div class="menu-item" onclick="hyInstall('Android')">📲 Install on Android</div>
-    <div class="menu-item" onclick="hyInstall('Windows')">💻 Install on Windows</div>
-    <div class="menu-head">Backup and app</div>
-    <div class="menu-item" onclick="hyBringOver(true)">📥 Get trips from the old app</div>
-    <div class="menu-item" id="nickeyExportMenuItem" onclick="exportNickeyBackup()">📦 Export backup</div>
-    <div class="menu-item" id="nickeyImportMenuItem" onclick="importNickeyBackup()">📥 Import backup</div>
-    <div class="menu-item" id="nickeyRestoreMenuItem" onclick="restoreNickeyDriveBackup()">☁️ Restore from Drive backup</div>
-    <div class="menu-item" onclick="hyMenuGo('backup')">☁️ Picture backup</div>
-    <div class="menu-item" onclick="ndCheckForUpdate()">🔄 Check for update</div>
-    <div class="menu-item" onclick="changeDriverName()">👤 Change driver name</div>
-    <div class="menu-item menu-danger" onclick="clearForm()">🗑️ Clear form / new trip</div>
+    <details class="hy-group" name="hymenu">
+      <summary class="menu-item">🗂️ Trips and forms</summary>
+      <div class="hy-sub">
+        <div class="menu-item" onclick="hyPrint()">🖨️ Print / Save as PDF</div>
+        <a href="site-observation.html" class="menu-item">📋 Site observation checklist</a>
+        <div class="menu-item menu-danger" onclick="clearForm()">🗑️ Clear form / new trip</div>
+      </div>
+    </details>
+    <details class="hy-group" name="hymenu">
+      <summary class="menu-item">💰 Money</summary>
+      <div class="hy-sub">
+        <div class="menu-item" onclick="openPayAnalyzer()">📊 Pay analyzer</div>
+        <a href="earnings.html" class="menu-item">💰 Earnings &amp; expenses</a>
+        <div class="menu-item" onclick="toggleMenu();ndOpenPayPercent()">💵 My pay percent</div>
+      </div>
+    </details>
+    <details class="hy-group" name="hymenu">
+      <summary class="menu-item">⚙️ Setup</summary>
+      <div class="hy-sub">
+        <div class="menu-item" onclick="openSettings()">⚙️ Settings</div>
+        <div class="menu-item" onclick="hyMenuGo('setup')">🔐 Setup link</div>
+        <div class="menu-item" onclick="changeDriverName()">👤 Change driver name</div>
+        <div class="menu-item" onclick="ndCheckForUpdate()">🔄 Check for update</div>
+        <div class="menu-item" onclick="hyInstall('iPhone')">📲 Install on iPhone</div>
+        <div class="menu-item" onclick="hyInstall('Android')">📲 Install on Android</div>
+        <div class="menu-item" onclick="hyInstall('Windows')">💻 Install on Windows</div>
+      </div>
+    </details>
+    <details class="hy-group" name="hymenu">
+      <summary class="menu-item">☁️ Sign in and backup</summary>
+      <div class="hy-sub" id="hyBackupSub">
+        <div class="menu-item" onclick="hyBringOver(true)">📥 Get trips from the old app</div>
+        <div class="menu-item" onclick="hyMenuGo('backup')">☁️ Picture backup</div>
+        <div class="menu-item" id="nickeyExportMenuItem" onclick="exportNickeyBackup()">📦 Export backup</div>
+        <div class="menu-item" id="nickeyImportMenuItem" onclick="importNickeyBackup()">📥 Import backup</div>
+        <div class="menu-item" id="nickeyRestoreMenuItem" onclick="restoreNickeyDriveBackup()">☁️ Restore from Drive backup</div>
+      </div>
+    </details>
   </div>
 </div>
 

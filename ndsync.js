@@ -327,7 +327,8 @@
       }
       window.NDSync.openModal();
     });
-    menu.insertBefore(item, menu.firstChild);
+    const hyBk = document.getElementById('hyBackupSub');
+    if (hyBk) hyBk.prepend(item); else menu.insertBefore(item, menu.firstChild);
     injectBackupMenuItems(menu, item);
     refreshMenuLabel();
   }
