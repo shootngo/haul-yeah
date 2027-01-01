@@ -110,11 +110,19 @@
     var have = {}; mine.forEach(function (x) { have[x.id] = 1; });
     return theirs.filter(function (x) { return !have[x.id] && gone.indexOf(x.id) === -1; }).concat(mine);
   }
+  /* A damage photo can be filed or sent on one device: the latest change wins. */
+  function newest(mine, theirs, gone) {
+    var latest = {}; theirs.forEach(function (x) { latest[x.id] = x; });
+    return byId(mine, theirs, gone).map(function (x) {
+      var y = latest[x.id];
+      return y && (y.upd || 0) > (x.upd || 0) ? y : x;
+    });
+  }
   function mergeLists(far, gone) {
     var out = {};
     function keep(k, v) { if (v !== undefined && v !== null) { out[k] = v; } }
     ['hyBills', 'hyDamage', 'hyPaySheets'].forEach(function (k) {
-      var v = byId(get(k, []), far[k] || [], gone);
+      var v = (k === 'hyDamage' ? newest : byId)(get(k, []), far[k] || [], gone);
       if (v.length || localStorage.getItem(k) !== null) { put(k, v); keep(k, v); }
     });
     var sent = union(get('hySent', []), far.hySent || []);

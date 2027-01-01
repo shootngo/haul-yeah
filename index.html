@@ -215,6 +215,7 @@ body.nd-menu-open{overflow:hidden}
     <button type="button" id="siteToggle" class="site-toggle" style="display:none" aria-controls="siteCard" aria-expanded="false" onclick="ndToggleSite()"></button>
     <div id="siteCard" class="site-card" style="display:none" aria-live="polite"></div>
     <button type="button" class="hy-big hy-scan" id="bolScanBtn" onclick="hyGo('scan')">📷 Scan bill</button>
+    <button type="button" class="hy-flag" id="hyFleetBtn" onclick="hyGo('fleet')" hidden><b></b><small></small></button>
     <a href="inspection.html?type=pre" class="hy-stage" id="hyStagePre"><i>!</i><span><b>Trailer pre-trip inspection</b><small id="hyStagePreSub">Tap to do it</small></span></a>
     <button type="button" class="hy-stage" id="hyStageCustomer" onclick="hyGo('customer')"><i>1</i><span><b>At customer</b><small id="hyStageCustomerSub">Weight, tank levels, times</small></span></button>
     <button type="button" class="hy-stage" id="hyStageEnd" onclick="hyGo('end')"><i>2</i><span><b>End of trip</b><small id="hyStageEndSub">Post-trip, what you're owed, Daniel's copy</small></span></button>
@@ -228,6 +229,12 @@ body.nd-menu-open{overflow:hidden}
       <button type="button" onclick="hyGo('pay')">📊 Pay</button>
     </div>
     <button type="button" class="hy-boost" id="hyBoostBtn" onclick="hyBoost()"><img src="mm-face.png" alt=""><span><b>Confidence Boost</b><small>A word from Magic Man</small></span><i aria-hidden="true">✦</i></button>
+  </section>
+
+  <!-- TRAILER DAMAGE, reported by any driver -->
+  <section class="screen" data-s="fleet">
+    <h2 id="hyFleetHead">Trailer damage</h2>
+    <div id="hyFleetList"></div>
   </section>
 
   <!-- SCAN: first scan, fills in the trip -->
@@ -381,8 +388,9 @@ body.nd-menu-open{overflow:hidden}
   <!-- DAMAGE PHOTOS -->
   <section class="screen" data-s="damage">
     <h2>Damage photo</h2>
-    <p class="hy-hint">Each picture is stamped with the date, time and trailer number and kept on this phone. A gallery picture gets the date it was taken, or the date you added it if it has none. They go to Daniel with your next End of trip email. Nothing is sent before that unless you tap Share.</p>
+    <p class="hy-hint">Each picture is stamped with the date, time and trailer number and kept on this phone. A gallery picture gets the date it was taken, or the date you added it if it has none. They go to Daniel with your next End of trip email. Nothing is sent before that unless you tap Share. When you start a new trip, they leave this page and stay with their trip under Earlier trips.</p>
     <div class="fld"><label for="hyDmgTrailer">Trailer</label><select id="hyDmgTrailer"></select></div>
+    <div class="fld"><label for="hyDmgWhat">Write it up: what's damaged?</label><input type="text" id="hyDmgWhat" maxlength="200" autocomplete="off" placeholder="Loose bolt on rear fender"></div>
     <button type="button" class="hy-big" onclick="hyTakeDamage()">📷 Take damage photo</button>
     <input type="file" id="hyDmgCam" accept="image/*" capture="environment" hidden>
     <button type="button" class="hy-ghost" onclick="hyPickDamage()">🖼️ Pick from gallery</button>
@@ -412,6 +420,8 @@ body.nd-menu-open{overflow:hidden}
       <div class="sds-card" onclick="window.open('sds.html?chem=placards','_blank')"><h4>🚛 DOT placards &amp; ERG</h4><p><strong>5.1 or 5.2, and 8 Corrosive</strong></p><p class="hazard">ERG guide details</p></div>
     </div>
     <button type="button" class="hy-ghost" onclick="openSettings();switchSettingsTab(3)">+ Add a chemical</button>
+    <h3>Orange book (emergency guide)</h3>
+    <div id="hyBook"></div>
     <h3>Account number</h3>
     <div class="hy-card"><b class="hy-num" id="hyAccount">—</b></div>
     <h3>Titles and VINs</h3>
@@ -458,6 +468,33 @@ body.nd-menu-open{overflow:hidden}
     <textarea id="hyPasteHere" class="hy-pastebox" rows="6" placeholder="Paste here"></textarea>
     <button type="button" class="hy-big" onclick="hyPasteHere()">Save setup</button>
     <p class="hy-hint">No message yet? Open Menu and tap Get authorization.</p>
+  </section>
+
+  <!-- INVITE A DRIVER -->
+  <section class="screen" data-s="invite">
+    <h2>Invite a driver</h2>
+    <p class="hy-hint">The invite has no code in it. Give the driver their code yourself.</p>
+    <div class="fld"><label for="hyInvName">Driver's full name, as on their code</label><input type="text" id="hyInvName" autocomplete="off" autocapitalize="words"></div>
+    <button type="button" class="hy-big" onclick="hyInvite('qr')">▦ Show QR code</button>
+    <button type="button" class="hy-big" onclick="hyInvite('text')">💬 Text the link</button>
+    <div class="fld"><label for="hyInvMail">Their email (can be left empty)</label><input type="email" id="hyInvMail" autocomplete="off"></div>
+    <button type="button" class="hy-big" onclick="hyInvite('email')">✉️ Email the link</button>
+    <button type="button" class="hy-save" onclick="hyInvite('copy')">Copy the invite</button>
+  </section>
+
+  <!-- TAKING AN INVITE -->
+  <section class="screen" data-s="join">
+    <h2>You're invited</h2>
+    <p id="hyJoinWho"></p>
+    <p class="hy-hint" id="hyJoinWhere"></p>
+    <div class="fld"><label for="hyJoinCode">Your code</label><input type="text" id="hyJoinCode" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="go" onkeydown="if(event.key==='Enter')hyJoin()"></div>
+    <button type="button" class="hy-big" onclick="hyJoin()">Sign me in</button>
+    <p class="hy-warn-line" id="hyJoinState"></p>
+    <div class="hy-card" id="hyJoinElsewhere">
+      <p class="hy-hint">Already have Haul Yeah on your Home Screen? Copy the invite, open Haul Yeah, tap Menu, then Paste setup here.</p>
+      <button type="button" class="hy-save" onclick="hyCopyInvite()">Copy the invite</button>
+    </div>
+    <button type="button" class="hy-save" onclick="hyJoinCancel()">Not now</button>
   </section>
 
   <!-- SETUP LINK -->
@@ -510,6 +547,7 @@ body.nd-menu-open{overflow:hidden}
       <summary class="menu-item">⚙️ Setup</summary>
       <div class="hy-sub">
         <div class="menu-item" onclick="openSettings()">⚙️ Settings</div>
+        <div class="menu-item" id="hyInviteItem" onclick="hyMenuGo('invite')">📨 Invite a driver</div>
         <div class="menu-item" onclick="hyMenuGo('setup')">🔐 Setup link</div>
         <div class="menu-item" onclick="changeDriverName()">👤 Change driver name</div>
         <div class="menu-item" onclick="ndCheckForUpdate()">🔄 Check for update</div>
@@ -736,6 +774,8 @@ body.nd-menu-open{overflow:hidden}
 <script src="nickey-bol-scan.js" defer></script>
 <script src="hy-crop.js"></script>
 <script src="haul-yeah.js"></script>
+<script src="hy-qr.js"></script>
+<script src="hy-invite.js"></script>
 <script>
 let currentDriver="",savedRecords=[],editingRecordIdx=-1;
 let customers = ndLoadCustomers();
@@ -883,7 +923,7 @@ function setupFormPersistence() {
   updateOdometerMiles();
 }
 
-function setupDriverName(){let s=localStorage.getItem("currentDriver");if(!s){s=prompt("Enter your full name:","");if(!s||!s.trim())s="Unknown Driver";s=s.trim();localStorage.setItem("currentDriver",s)}currentDriver=s;document.getElementById("driverBadge").textContent="👤 "+currentDriver}
+function setupDriverName(){let s=localStorage.getItem("currentDriver");if(!s){s=(window.hyInviteName&&window.hyInviteName())||prompt("Enter your full name:","");if(!s||!s.trim())s="Unknown Driver";s=s.trim();localStorage.setItem("currentDriver",s)}currentDriver=s;document.getElementById("driverBadge").textContent="👤 "+currentDriver}
 function trailerLabel(t){if(t==null)return '';if(typeof t==='string')return t;if(t&&typeof t==='object'&&t.name)return String(t.name);return String(t)}
 /* Shows a value even when it is not in the list, so an older trip never loses its
    customer or trailer just because the list spells it differently. */
@@ -2662,5 +2702,6 @@ if ('serviceWorker' in navigator) {
 <script src="magic-man.js"></script>
 <script src="hy-dropsync.js"></script>
 <script src="hy-backup.js"></script>
+<script src="hy-fleet.js"></script>
 </body>
 </html>

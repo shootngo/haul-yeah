@@ -52,6 +52,8 @@
     refresh();
     if (s === 'sheets') paintSheets();
     if (s === 'damage') paintDamage();
+    if (s === 'papers') paintBook();
+    if (s === 'fleet' && window.hyFleet) window.hyFleet.paint();
     if (s === 'backup' && window.hyBackupPaint) window.hyBackupPaint();
     window.scrollTo(0, 0);
   }
@@ -136,6 +138,8 @@
     if ($('hyExpTrip')) $('hyExpTrip').textContent = !val('pki') ? 'No trip number yet. What you add waits here until the trip has one.'
       : 'Goes with trip ' + val('pki') + (isSent() ? ', which was already sent to Daniel. Send it again so he gets what you add.' : '.');
     $('hyCustLine').textContent = (val('customerSelect') || 'No customer picked') + ' · ' + (val('tki') || 'no tanker');
+    var inv = $('hyInviteItem');
+    if (inv) inv.hidden = localStorage.getItem('hyDropIsOwner') === 'no';
     var ask = $('hyAuthBlock');
     if (ask) {
       ask.hidden = authorized();
@@ -733,7 +737,7 @@
       queuePacket();
       /* after the drop box copy is read, so it keeps them too */
       var hurt = {}; sending.damage.forEach(function (i) { hurt[i] = 1; });
-      saveDamages(damages().map(function (x) { if (hurt[x.id]) { x.sent = today; x.trip = val('pki') ? sentMark() : ''; } return x; }));
+      saveDamages(damages().map(function (x) { if (hurt[x.id]) { x.sent = today; x.trip = val('pki') ? sentMark() : ''; x.resend = false; x.upd = Date.now(); } return x; }));
       packSig = ''; refresh();
     });
   };
@@ -749,6 +753,7 @@
     if (!val('pki')) return;
     saveTripQuietly();
     queuePacket();
+    return fileDamage();
   }
   window.hyCloseTrip = closeTrip;
   /* A new bill with a different number: the trip on screen is finished. */
@@ -762,14 +767,16 @@
       return;
     }
     if (!tripRun()) return;
-    closeTrip();
+    var left = closeTrip();
     window.hyStartFresh();
-    toast('Trip ' + now + ' saved. Starting the new one.');
+    toast('Trip ' + now + ' saved. Starting the new one.' + (left ? ' ' + photos(left) + ' not sent to Daniel, now under Earlier trips.' : ''));
   };
   window.hyClearQuestion = function () {
     var pk = val('pki');
     if (!pk) return 'Clear this form?';
-    return 'Start a new trip? Pickup ' + pk + ' is kept in Saved trips' + (isSent() ? '.' : ', but it has NOT been sent to Daniel.');
+    var left = window.hyEditing() ? 0 : unsentDamage();
+    return 'Start a new trip? Pickup ' + pk + ' is kept in Saved trips' + (isSent() ? '.' : ', but it has NOT been sent to Daniel.') +
+      (left ? ' ' + photos(left) + ' not sent to Daniel will be filed with this trip.' : '');
   };
 
   var flushing = false;
@@ -1071,12 +1078,38 @@
   }
 
   /* ── Damage photos (stamped and kept on this phone) ──────────────────── */
+  /* for hy-fleet.js, which shares them between drivers */
+  window.hyDamageApi = {
+    list: function () { return damages(); },
+    photo: function (id) { return rcptGet(id).catch(function () { return ''; }); },
+    onTrip: function (x) { return onTrip(x); },
+    trip: function () { return sentMark(); },
+    shared: function (id) { saveDamages(damages().map(function (x) { if (x.id === id) x.shared = true; return x; })); }
+  };
   function damages() { try { return JSON.parse(localStorage.getItem('hyDamage') || '[]') || []; } catch (e) { return []; } }
-  function saveDamages(l) { localStorage.setItem('hyDamage', JSON.stringify(l)); }
+  function saveDamages(l) { localStorage.setItem('hyDamage', JSON.stringify(l)); if (window.hyBackupSoon) window.hyBackupSoon(); }
   function damageWhen(ms) {
     return new Date(ms).toLocaleString('en-US', { timeZone: 'America/Chicago', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) + ' CT';
   }
-  function mailDamage() { return damages().filter(function (x) { return !x.sent || (val('pki') && x.trip === sentMark()); }); }
+  /* The photos of the trip on screen. Once a trip is over its photos are filed with it (filed = pickup number)
+     and leave the screen; "Earlier trips" keeps them. resend brings one back for the next email. */
+  function onTrip(x) {
+    var pk = val('pki');
+    if (x.resend || (!x.sent && !x.filed)) return true;
+    return !!pk && (x.trip === sentMark() || (window.hyEditing() && x.filed === pk));
+  }
+  function mailDamage() { return damages().filter(onTrip); }
+  function unsentDamage() { return damages().filter(function (x) { return onTrip(x) && (x.resend || !x.sent); }).length; }
+  function photos(n) { return n === 1 ? '1 damage photo' : n + ' damage photos'; }
+  /* Call only while the finishing trip is still on the screen, after its drop box copy has been read. */
+  function fileDamage() {
+    var pk = val('pki'), left = unsentDamage();
+    saveDamages(damages().map(function (x) {
+      if (onTrip(x)) { x.filed = x.filed || pk; x.resend = false; x.upd = Date.now(); }
+      return x;
+    }));
+    return left;
+  }
   function trailersOf(l) { return l.map(function (x) { return x.trailer; }).filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', '); }
   var dmgTrip = null;   /* the trip's trailer the pick list was last set from */
   function paintDamageTrailer() {
@@ -1163,7 +1196,7 @@
       .then(function (d) { return stamp(d, line + '  •  Trailer ' + trailer); })
       .then(function (d) { return rcptPut(id, d); })
       .then(function () {
-        var l = damages(); l.push({ id: id, trailer: trailer, at: at.ms, clock: !!at.clock, note: at.note || '' }); saveDamages(l);
+        var l = damages(); l.push({ id: id, trailer: trailer, at: at.ms, clock: !!at.clock, note: at.note || '', what: val('hyDmgWhat').trim() }); saveDamages(l);
         return true;
       }, function () { return false; });
   }
@@ -1183,6 +1216,7 @@
         });
       });
     }, Promise.resolve()).then(function () {
+      if (failed < list.length && $('hyDmgWhat')) $('hyDmgWhat').value = '';
       paintDamage();
       toast(failed ? (failed === list.length ? 'That picture could not be saved. Try again.' : failed + ' pictures could not be saved.') : 'Saved with the date and trailer.');
     });
@@ -1202,33 +1236,65 @@
       navigator.share({ files: [file], title: line, text: line }).catch(function (e) { if (!e || e.name !== 'AbortError') keep(); });
     } else keep();
   }
+  function damageCard(x, earlier) {
+    var card = document.createElement('div'); card.className = 'hy-dmg';
+    var img = document.createElement('img'); img.alt = 'Damage on trailer ' + x.trailer;
+    rcptGet(x.id).then(function (d) { if (d) img.src = d; });
+    var cap = document.createElement('p'); cap.textContent = x.trailer + ' · ' + damageDate(x) + (x.what ? ' · ' + x.what : '');
+    var row = document.createElement('div'); row.className = 'hy-inline';
+    var share = document.createElement('button'); share.type = 'button'; share.className = 'hy-save'; share.textContent = 'Share';
+    share.onclick = function () { shareDamage(img.getAttribute('src'), x); };
+    var drop = document.createElement('button'); drop.type = 'button'; drop.className = 'hy-ghost'; drop.textContent = 'Delete';
+    drop.onclick = function () {
+      if (!confirm('Delete this damage photo?')) return;
+      saveDamages(damages().filter(function (y) { return y.id !== x.id; })); rcptDrop(x.id); paintDamage();
+      if (x.shared && window.hyFleet) window.hyFleet.removed(x.id);
+    };
+    row.append(share, drop); card.append(img, cap, row);
+    if (x.sent || earlier) {
+      var went = document.createElement('p'); went.className = 'hy-hint'; went.textContent = x.sent && !x.resend ? 'Sent to Daniel ' + x.sent + '.' : 'Not sent to Daniel.';
+      var again = document.createElement('button'); again.type = 'button'; again.className = 'hy-link'; again.textContent = x.sent ? 'Send him this one again' : 'Send him this one';
+      again.onclick = function () {
+        saveDamages(damages().map(function (y) {
+          if (y.id !== x.id) return y;
+          if (earlier) { y.filed = y.filed || filedUnder(y); y.resend = true; } else { y.sent = ''; y.trip = ''; }
+          y.upd = Date.now();
+          return y;
+        }));
+        paintDamage(); toast('It goes with your next email to Daniel.');
+      };
+      card.append(went, again);
+    }
+    return card;
+  }
+  function filedUnder(x) { return x.filed || (x.trip || '').split('|')[0]; }
+  var earlierOpen = false;
   function paintDamage() {
     var box = $('hyDmgList'); if (!box) return;
     paintDamageTrailer();
-    var list = damages().slice().reverse();
-    if (!list.length) { box.innerHTML = '<p class="hy-hint">No damage photos yet.</p>'; return; }
-    box.replaceChildren.apply(box, list.map(function (x) {
-      var card = document.createElement('div'); card.className = 'hy-dmg';
-      var img = document.createElement('img'); img.alt = 'Damage on trailer ' + x.trailer;
-      rcptGet(x.id).then(function (d) { if (d) img.src = d; });
-      var cap = document.createElement('p'); cap.textContent = x.trailer + ' · ' + damageDate(x);
-      var row = document.createElement('div'); row.className = 'hy-inline';
-      var share = document.createElement('button'); share.type = 'button'; share.className = 'hy-save'; share.textContent = 'Share';
-      share.onclick = function () { shareDamage(img.getAttribute('src'), x); };
-      var drop = document.createElement('button'); drop.type = 'button'; drop.className = 'hy-ghost'; drop.textContent = 'Delete';
-      drop.onclick = function () {
-        if (!confirm('Delete this damage photo?')) return;
-        saveDamages(damages().filter(function (y) { return y.id !== x.id; })); rcptDrop(x.id); paintDamage();
+    var all = damages().slice().reverse(), here = all.filter(onTrip), past = all.filter(function (x) { return !onTrip(x); });
+    var out = here.map(function (x) { return damageCard(x, false); });
+    if (!here.length) { var none = document.createElement('p'); none.className = 'hy-hint'; none.textContent = 'No damage photos for this trip.'; out.push(none); }
+    if (past.length) {
+      var fold = document.createElement('details'); fold.className = 'hy-earlier'; fold.open = earlierOpen;
+      var head = document.createElement('summary'); head.textContent = 'Earlier trips (' + past.length + ')';
+      fold.appendChild(head);
+      /* the pictures are read only once the list is opened */
+      var fill = function () {
+        if (!fold.open || fold.childNodes.length > 1) return;
+        var trips = [], by = {};
+        past.forEach(function (x) { var k = filedUnder(x); if (!by[k]) { by[k] = []; trips.push(k); } by[k].push(x); });
+        trips.forEach(function (k) {
+          var h = document.createElement('h3'); h.textContent = k ? 'Pickup ' + k : 'No pickup number';
+          fold.appendChild(h);
+          by[k].forEach(function (x) { fold.appendChild(damageCard(x, true)); });
+        });
       };
-      row.append(share, drop); card.append(img, cap, row);
-      if (x.sent) {
-        var went = document.createElement('p'); went.className = 'hy-hint'; went.textContent = 'Sent to Daniel ' + x.sent + '.';
-        var again = document.createElement('button'); again.type = 'button'; again.className = 'hy-link'; again.textContent = 'Send him this one again';
-        again.onclick = function () { saveDamages(damages().map(function (y) { if (y.id === x.id) { y.sent = ''; y.trip = ''; } return y; })); paintDamage(); toast('It goes with your next email to Daniel.'); };
-        card.append(went, again);
-      }
-      return card;
-    }));
+      fold.addEventListener('toggle', function () { earlierOpen = fold.open; fill(); });
+      fill();
+      out.push(fold);
+    }
+    box.replaceChildren.apply(box, out);
   }
 
   /* ── First responder ─────────────────────────────────────────────────── */
@@ -1238,6 +1304,24 @@
     '2015': { name: 'Hydrogen peroxide, stabilized (more than 60%)', erg: '143', cls: '5.1 Oxidizer, 8 Corrosive', sds: [] },
     '3109': { name: 'Organic peroxide type F, liquid (peroxyacetic acid)', erg: '145', cls: '5.2 Organic peroxide', sds: [['vigorox', 'Vigorox WWT II'], ['spectrum', 'Spectrum 22']] }
   };
+  /* The orange book (ERG 2024) as the National Library of Medicine publishes it. Each guide has its own spot on the page.
+     Checked Dec 31, 2026: #140, #143 and #145 each open on that guide. */
+  var ERG_URL = 'https://pubchem.ncbi.nlm.nih.gov/erg/guide.html#';
+  var BOOK = [['2014', '50% peroxide'], ['2015', '70% peroxide'], ['3109', 'Vigorox or Spectrum']];
+  function bookLink(un, label, cls) {
+    return '<a class="' + cls + '" href="' + ERG_URL + HAZ[un].erg + '" target="_blank" rel="noopener">📙 ' + label + '</a>';
+  }
+  /* The guide for this load, only when the UN number came off the bill or was typed. A trailer number alone does not say which strength. */
+  function book(l) {
+    var known = l.kind === 'haz' && l.from !== 'trailer' && HAZ[l.un];
+    var out = known ? bookLink(l.un, 'Orange book: Guide ' + HAZ[l.un].erg + ' for UN ' + l.un, 'hy-big hy-book') : '<p class="hy-hint">Tap the UN number that is on your shipping paper.</p>';
+    BOOK.forEach(function (b) {
+      if (known && b[0] === l.un) return;
+      out += bookLink(b[0], 'UN ' + b[0] + ', ' + b[1] + ': Guide ' + HAZ[b[0]].erg, 'hy-ghost hy-book');
+    });
+    return out + '<p class="hy-hint">The orange book opens on the internet, so it needs a signal.</p>';
+  }
+  function paintBook() { var box = $('hyBook'); if (box) box.innerHTML = book(load()); }
   function load() {
     var t = val('tki').trim();
     var byTrailer = /^SD/i.test(t) ? '2014' : /^ISO/i.test(t) ? '3109' : /^70/.test(t) ? '2015' : '';
@@ -1279,11 +1363,12 @@
     if (l.kind === 'none') {
       html = '<div class="hy-emshead off">No hazmat picked for this load</div><p>' + esc(val('tki')) + ' is a van or flatbed. If the shipping paper shows a UN number, type it here and the button turns red.</p>' + unBox() + contact();
     } else if (l.kind === 'unknown') {
-      html = '<div class="hy-emshead">Load not identified</div><p><b>First responders:</b> check the shipping paper in the truck before you do anything with this load.</p>' + call + unBox() + contact();
+      html = '<div class="hy-emshead">Load not identified</div><p><b>First responders:</b> check the shipping paper in the truck before you do anything with this load.</p>' + call + unBox() + book(l) + contact();
     } else {
       var info = l.info || {};
       html = '<div class="hy-emshead">For first responders and tow operators</div>' +
         '<div class="hy-un"><span>UN number</span><b>' + esc(l.un) + '</b><span>' + (info.erg ? 'ERG Guide ' + info.erg : 'Look this number up in the ERG') + '</span></div>' +
+        (l.from !== 'trailer' && info.erg ? bookLink(l.un, 'Open the orange book to Guide ' + info.erg, 'hy-big hy-book') : book(l)) +
         (l.other ? '<div class="hy-warn">The trailer number points to UN ' + l.other + ' but the ' + (l.from === 'typed' ? 'number typed' : 'scanned bill') + ' says UN ' + esc(l.un) + '. Go by the shipping paper.</div>' : '') +
         '<div class="hy-card"><div class="hy-line"><span>Chemical</span><b>' + esc(info.name || 'See the shipping paper') + '</b></div>' +
         (info.cls ? '<div class="hy-line"><span>Class</span><b>' + info.cls + '</b></div>' : '') +
@@ -1475,9 +1560,10 @@
     else byText();
   };
   window.hyPasteHere = function () {
-    if (!openLink(val('hyPasteHere').trim())) { toast('That is not the setup message. Copy the whole text and paste again.'); return; }
+    var r = openLink(val('hyPasteHere').trim());
+    if (!r) { toast('That is not the setup message. Copy the whole text and paste again.'); return; }
     $('hyPasteHere').value = '';
-    if (authorized()) window.hyGo('home');
+    if (r !== 'invite' && authorized()) window.hyGo('home');
   };
   function openLink(text) {
     var m = /#setup=([A-Za-z0-9_-]+)/.exec(text || '');
@@ -1485,6 +1571,7 @@
     var v;
     try { v = unb64(m[1]); } catch (e) { alert('That setup link is damaged. Ask for it again.'); return true; }
     if (!v || typeof v !== 'object') return true;
+    if (v.invite) return window.hyTakeInvite(v);
     var has = [];
     if (v.dName || v.dPhone) has.push('Carrier contact');
     if (v.cDispatch) has.push('Dispatch reports go to ' + v.cDispatch);
@@ -1505,10 +1592,12 @@
     }
     return true;
   }
+  window.hyApplySettings = function (v) { applySettings(v); later(); };
   window.hyPasteSetup = function () {
-    if (!openLink(val('hyPaste').trim())) { toast('That is not a setup link.'); return; }
+    var r = openLink(val('hyPaste').trim());
+    if (!r) { toast('That is not a setup link.'); return; }
     $('hyPaste').value = '';
-    paintSetup(); refresh();
+    if (r !== 'invite') { paintSetup(); refresh(); }
   };
 
   /* ── Roadside additions ──────────────────────────────────────────────── */
@@ -1870,7 +1959,7 @@
     }
     document.addEventListener('ndsync:pulled', later);
     window.addEventListener('pageshow', function () { window.hyBringOver(false); later(); });
-    if (location.hash.indexOf('#setup=') === 0) takeHash(); else show();
+    if (location.hash.indexOf('#setup=') === 0) takeHash(); else { show(); window.hyResumeInvite(); }
     window.hyBringOver(false);
     bringPhotos();
     privateFromOld();

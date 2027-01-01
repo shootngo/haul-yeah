@@ -1319,6 +1319,13 @@ function renderCustomCard(data){
   document.getElementById('content').className = '';
 }
 
+function hyBook(chem){
+  const all = { '140': 'UN 2014, 50% peroxide', '143': 'UN 2015, 70% peroxide', '145': 'UN 3109, Vigorox or Spectrum' };
+  const own = { superd: ['140'], vigorox: ['145'], spectrum: ['145'], placards: ['140', '143', '145'] }[chem] || [];
+  return own.map(g => '<a class="hy-big hy-book" target="_blank" rel="noopener" href="https://pubchem.ncbi.nlm.nih.gov/erg/guide.html#' + g + '">📙 Orange book: Guide ' + g +
+    (own.length > 1 ? ', ' + all[g] : '') + '</a>').join('');
+}
+
 function renderSDS(){
   const data = sdsData[chem];
   if (!data){
@@ -1338,6 +1345,7 @@ function renderSDS(){
   html += '<div class="subtitle">' + data.subtitle + '</div>';
   html += '<div class="un-badges">' + data.unBadge + '</div>';
   html += '</div>';
+  html += hyBook(chem);
 
   // Account box
   if (data.account){

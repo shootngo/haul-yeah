@@ -168,7 +168,7 @@
     paintItem();
   }
 
-  root.NickeyDropBox = { isOn: isOn, send: send, setUp: setUp, paintStatus: paintStatus };
+  root.NickeyDropBox = { isOn: isOn, send: send, setUp: setUp, paintStatus: paintStatus, paintItem: paintItem };
 
   function start() {
     addMenuItem();
