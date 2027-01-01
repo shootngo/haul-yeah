@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Haul Yeah</string>
+    <string name="title_activity_main">Haul Yeah</string>
+    <string name="package_name">com.shootngo.haulyeah</string>
+    <string name="custom_url_scheme">com.shootngo.haulyeah</string>
+</resources>

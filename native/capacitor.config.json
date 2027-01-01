@@ -1,0 +1,31 @@
+{
+  "appId": "com.shootngo.haulyeah",
+  "appName": "Haul Yeah",
+  "webDir": "www",
+  "backgroundColor": "#FF8200",
+  "android": {
+    "allowMixedContent": false,
+    "backgroundColor": "#FFFFFF",
+    "webContentsDebuggingEnabled": false
+  },
+  "server": {
+    "androidScheme": "https",
+    "hostname": "localhost"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 600,
+      "launchAutoHide": true,
+      "backgroundColor": "#FF8200",
+      "androidSplashResourceName": "splash",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "backgroundColor": "#FF8200",
+      "style": "LIGHT"
+    },
+    "Keyboard": {
+      "resize": "body"
+    }
+  }
+}

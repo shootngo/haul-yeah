@@ -1,0 +1,24 @@
+{
+  "name": "haul-yeah-native",
+  "version": "1.2.1",
+  "private": true,
+  "description": "Haul Yeah Android wrapper (Capacitor). Web app stays at the repo root for GitHub Pages.",
+  "scripts": {
+    "copy-web": "node scripts/copy-web.js",
+    "sync": "npm run copy-web && cap sync android",
+    "build": "bash scripts/build-apk.sh"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.2",
+    "@capacitor/app": "8.1.3",
+    "@capacitor/core": "8.7.2",
+    "@capacitor/filesystem": "8.1.7",
+    "@capacitor/keyboard": "8.0.7",
+    "@capacitor/share": "8.0.4",
+    "@capacitor/splash-screen": "8.0.3",
+    "@capacitor/status-bar": "8.0.6"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.2"
+  }
+}
